@@ -724,16 +724,19 @@ export class ReportsService {
       .prepare(
         `SELECT i.code, i.name_en, i.base_unit,
                 COALESCE(SUM(sl.on_hand_milli), 0) AS on_hand_m,
-                COALESCE((
-                  SELECT sm.cost_paisa FROM stock_movements sm
-                  WHERE sm.tenant_id = i.tenant_id AND sm.branch_id = ? AND sm.item_id = i.id AND sm.cost_paisa > 0
-                  ORDER BY sm.created_at DESC, sm.rowid DESC LIMIT 1
-                ), 0) AS unit_cost_p
+                CASE
+                  WHEN i.avg_cost_paisa > 0 THEN i.avg_cost_paisa
+                  ELSE COALESCE((
+                    SELECT sm.cost_paisa FROM stock_movements sm
+                    WHERE sm.tenant_id = i.tenant_id AND sm.branch_id = ? AND sm.item_id = i.id AND sm.cost_paisa > 0
+                    ORDER BY sm.created_at DESC, sm.rowid DESC LIMIT 1
+                  ), 0)
+                END AS unit_cost_p
          FROM items i
          LEFT JOIN stock_levels sl
            ON sl.tenant_id = i.tenant_id AND sl.branch_id = ? AND sl.item_id = i.id
          WHERE i.tenant_id = ? AND i.active = 1
-         GROUP BY i.id, i.code, i.name_en, i.base_unit
+         GROUP BY i.id, i.code, i.name_en, i.base_unit, i.avg_cost_paisa
          ORDER BY i.code ASC
          LIMIT 500`,
       )

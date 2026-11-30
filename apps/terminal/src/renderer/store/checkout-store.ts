@@ -52,7 +52,18 @@ export interface CartLine {
   readonly priceOverrideReason: string | null;
 }
 
-export type TerminalViewId = "checkout" | "shifts" | "reports" | "users" | "backup" | "hardware";
+export type TerminalViewId =
+  | "checkout"
+  | "shifts"
+  | "purchasing"
+  | "stock"
+  | "customers"
+  | "expenses"
+  | "import"
+  | "reports"
+  | "users"
+  | "backup"
+  | "hardware";
 
 export interface LastFinalizedBanner {
   readonly saleId: string;

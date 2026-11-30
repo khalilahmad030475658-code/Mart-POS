@@ -107,5 +107,43 @@ export function getTerminalApi(): TerminalApi {
     createBackup: (input) => invokeLoopbackRpc(IPC_CHANNELS.createBackup, input),
     verifyBackupDrill: (input) => invokeLoopbackRpc(IPC_CHANNELS.verifyBackupDrill, input),
     exportFullShopData: (input) => invokeLoopbackRpc(IPC_CHANNELS.exportFullShopData, input),
+    getPurchasingDashboard: (actorId) =>
+      invokeLoopbackRpc(IPC_CHANNELS.getPurchasingDashboard, { actorId }),
+    createSupplier: (input) => invokeLoopbackRpc(IPC_CHANNELS.createSupplier, input),
+    deactivateSupplier: (input) => invokeLoopbackRpc(IPC_CHANNELS.deactivateSupplier, input),
+    getSupplierStatement: (input) => invokeLoopbackRpc(IPC_CHANNELS.getSupplierStatement, input),
+    recordSupplierPayment: (input) => invokeLoopbackRpc(IPC_CHANNELS.recordSupplierPayment, input),
+    createPurchaseOrder: (input) => invokeLoopbackRpc(IPC_CHANNELS.createPurchaseOrder, input),
+    approvePurchaseOrder: (input) => invokeLoopbackRpc(IPC_CHANNELS.approvePurchaseOrder, input),
+    formatPurchaseOrderWhatsApp: (input) =>
+      invokeLoopbackRpc(IPC_CHANNELS.formatPurchaseOrderWhatsApp, input),
+    receiveGoods: (input) => invokeLoopbackRpc(IPC_CHANNELS.receiveGoods, input),
+    createSupplierReturn: (input) => invokeLoopbackRpc(IPC_CHANNELS.createSupplierReturn, input),
+    generateGrnLabels: (input) => invokeLoopbackRpc(IPC_CHANNELS.generateGrnLabels, input),
+    getStockControlDashboard: (actorId) =>
+      invokeLoopbackRpc(IPC_CHANNELS.getStockControlDashboard, { actorId }),
+    createStockAdjustment: (input) => invokeLoopbackRpc(IPC_CHANNELS.createStockAdjustment, input),
+    createStockTake: (input) => invokeLoopbackRpc(IPC_CHANNELS.createStockTake, input),
+    recordStockTakeCounts: (input) => invokeLoopbackRpc(IPC_CHANNELS.recordStockTakeCounts, input),
+    approveStockTake: (input) => invokeLoopbackRpc(IPC_CHANNELS.approveStockTake, input),
+    listCustomersFull: (actorId) => invokeLoopbackRpc(IPC_CHANNELS.listCustomersFull, { actorId }),
+    createCustomer: (input) => invokeLoopbackRpc(IPC_CHANNELS.createCustomer, input),
+    updateCustomer: (input) => invokeLoopbackRpc(IPC_CHANNELS.updateCustomer, input),
+    deactivateCustomer: (input) => invokeLoopbackRpc(IPC_CHANNELS.deactivateCustomer, input),
+    recordCustomerPayment: (input) => invokeLoopbackRpc(IPC_CHANNELS.recordCustomerPayment, input),
+    getCustomerStatement: (input) => invokeLoopbackRpc(IPC_CHANNELS.getCustomerStatement, input),
+    getExpensesDashboard: (input) => invokeLoopbackRpc(IPC_CHANNELS.getExpensesDashboard, input),
+    recordExpense: (input) => invokeLoopbackRpc(IPC_CHANNELS.recordExpense, input),
+    createRecurringExpense: (input) =>
+      invokeLoopbackRpc(IPC_CHANNELS.createRecurringExpense, input),
+    postRecurringExpense: (input) => invokeLoopbackRpc(IPC_CHANNELS.postRecurringExpense, input),
+    exportDayBook: (input) => invokeLoopbackRpc(IPC_CHANNELS.exportDayBook, input),
+    getImportDashboard: (actorId) =>
+      invokeLoopbackRpc(IPC_CHANNELS.getImportDashboard, { actorId }),
+    downloadImportTemplate: (input) =>
+      invokeLoopbackRpc(IPC_CHANNELS.downloadImportTemplate, input),
+    previewImport: (input) => invokeLoopbackRpc(IPC_CHANNELS.previewImport, input),
+    applyImport: (input) => invokeLoopbackRpc(IPC_CHANNELS.applyImport, input),
+    undoImport: (input) => invokeLoopbackRpc(IPC_CHANNELS.undoImport, input),
   };
 }

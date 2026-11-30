@@ -66,6 +66,44 @@ export function createPreloadApi(ipcRenderer: ElectronPreloadBridge["ipcRenderer
     createBackup: (input) => ipcRenderer.invoke(IPC_CHANNELS.createBackup, input),
     verifyBackupDrill: (input) => ipcRenderer.invoke(IPC_CHANNELS.verifyBackupDrill, input),
     exportFullShopData: (input) => ipcRenderer.invoke(IPC_CHANNELS.exportFullShopData, input),
+    getPurchasingDashboard: (actorId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.getPurchasingDashboard, { actorId }),
+    createSupplier: (input) => ipcRenderer.invoke(IPC_CHANNELS.createSupplier, input),
+    deactivateSupplier: (input) => ipcRenderer.invoke(IPC_CHANNELS.deactivateSupplier, input),
+    getSupplierStatement: (input) => ipcRenderer.invoke(IPC_CHANNELS.getSupplierStatement, input),
+    recordSupplierPayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.recordSupplierPayment, input),
+    createPurchaseOrder: (input) => ipcRenderer.invoke(IPC_CHANNELS.createPurchaseOrder, input),
+    approvePurchaseOrder: (input) => ipcRenderer.invoke(IPC_CHANNELS.approvePurchaseOrder, input),
+    formatPurchaseOrderWhatsApp: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.formatPurchaseOrderWhatsApp, input),
+    receiveGoods: (input) => ipcRenderer.invoke(IPC_CHANNELS.receiveGoods, input),
+    createSupplierReturn: (input) => ipcRenderer.invoke(IPC_CHANNELS.createSupplierReturn, input),
+    generateGrnLabels: (input) => ipcRenderer.invoke(IPC_CHANNELS.generateGrnLabels, input),
+    getStockControlDashboard: (actorId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.getStockControlDashboard, { actorId }),
+    createStockAdjustment: (input) => ipcRenderer.invoke(IPC_CHANNELS.createStockAdjustment, input),
+    createStockTake: (input) => ipcRenderer.invoke(IPC_CHANNELS.createStockTake, input),
+    recordStockTakeCounts: (input) => ipcRenderer.invoke(IPC_CHANNELS.recordStockTakeCounts, input),
+    approveStockTake: (input) => ipcRenderer.invoke(IPC_CHANNELS.approveStockTake, input),
+    listCustomersFull: (actorId) => ipcRenderer.invoke(IPC_CHANNELS.listCustomersFull, { actorId }),
+    createCustomer: (input) => ipcRenderer.invoke(IPC_CHANNELS.createCustomer, input),
+    updateCustomer: (input) => ipcRenderer.invoke(IPC_CHANNELS.updateCustomer, input),
+    deactivateCustomer: (input) => ipcRenderer.invoke(IPC_CHANNELS.deactivateCustomer, input),
+    recordCustomerPayment: (input) => ipcRenderer.invoke(IPC_CHANNELS.recordCustomerPayment, input),
+    getCustomerStatement: (input) => ipcRenderer.invoke(IPC_CHANNELS.getCustomerStatement, input),
+    getExpensesDashboard: (input) => ipcRenderer.invoke(IPC_CHANNELS.getExpensesDashboard, input),
+    recordExpense: (input) => ipcRenderer.invoke(IPC_CHANNELS.recordExpense, input),
+    createRecurringExpense: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.createRecurringExpense, input),
+    postRecurringExpense: (input) => ipcRenderer.invoke(IPC_CHANNELS.postRecurringExpense, input),
+    exportDayBook: (input) => ipcRenderer.invoke(IPC_CHANNELS.exportDayBook, input),
+    getImportDashboard: (actorId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.getImportDashboard, { actorId }),
+    downloadImportTemplate: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.downloadImportTemplate, input),
+    previewImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.previewImport, input),
+    applyImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.applyImport, input),
+    undoImport: (input) => ipcRenderer.invoke(IPC_CHANNELS.undoImport, input),
   };
 }
 

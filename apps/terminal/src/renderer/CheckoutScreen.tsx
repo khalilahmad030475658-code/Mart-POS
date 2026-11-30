@@ -27,14 +27,19 @@ import {
   VoidLineReasonDialog,
   WeighedPromptDialog,
 } from "./components/CheckoutDialogs.js";
+import { CustomersKhataView } from "./components/CustomersKhataView.js";
 import { DiscountDialog } from "./components/DiscountDialog.js";
+import { ExpensesDayBookView } from "./components/ExpensesDayBookView.js";
 import { FunctionKeyBar } from "./components/FunctionKeyBar.js";
 import { HardwareDiagnosticsView } from "./components/HardwareDiagnosticsView.js";
+import { ItemImportView } from "./components/ItemImportView.js";
 import { PaymentDialog } from "./components/PaymentDialog.js";
+import { PurchasingView } from "./components/PurchasingView.js";
 import { QuickAddItemDialog } from "./components/QuickAddItemDialog.js";
 import { ReportsView } from "./components/ReportsView.js";
 import { ScanAndCatalogPane } from "./components/ScanAndCatalogPane.js";
 import { ShiftsView } from "./components/ShiftsView.js";
+import { StockControlView } from "./components/StockControlView.js";
 import { TopBar } from "./components/TopBar.js";
 import { UsersRolesView } from "./components/UsersRolesView.js";
 import { UserSwitchDialog } from "./components/UserSwitchDialog.js";
@@ -788,6 +793,16 @@ export function CheckoutScreen(): JSX.Element {
             await store.initialize();
           }}
         />
+      ) : activeView === "purchasing" ? (
+        <PurchasingView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "stock" ? (
+        <StockControlView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "customers" ? (
+        <CustomersKhataView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "expenses" ? (
+        <ExpensesDayBookView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "import" ? (
+        <ItemImportView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
       ) : activeView === "reports" ? (
         <ReportsView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
       ) : activeView === "users" ? (

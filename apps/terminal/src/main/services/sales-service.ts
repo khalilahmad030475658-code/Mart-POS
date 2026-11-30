@@ -183,12 +183,19 @@ export class SalesService {
       const resolvedLines = input.lines.map((line, index) => {
         const itemRow = this.conn.raw
           .prepare(
-            `SELECT id, tax_code, price_includes_tax, active
+            `SELECT id, tax_code, price_includes_tax, active, avg_cost_paisa
              FROM items
              WHERE tenant_id = ? AND id = ?`,
           )
           .get(this.tenantId, line.itemId) as
-          { id: string; tax_code: string; price_includes_tax: number; active: number } | undefined;
+          | {
+              id: string;
+              tax_code: string;
+              price_includes_tax: number;
+              active: number;
+              avg_cost_paisa: number | bigint;
+            }
+          | undefined;
         if (!itemRow || itemRow.active !== 1) {
           throw new DomainError("ITEM_NOT_FOUND", `Item ${line.itemId} is missing or inactive.`);
         }
@@ -221,6 +228,7 @@ export class SalesService {
           inputLine: line,
           lineNo: index + 1,
           baseQtyMilli: baseQty.milli,
+          avgCostPaisa: toBigIntValue(itemRow.avg_cost_paisa),
           taxCode: activeTax,
           priceIncludesTax: itemRow.price_includes_tax === 1,
         };
@@ -454,13 +462,13 @@ export class SalesService {
       }
       options.faultHook?.("after_sale");
 
-      // 7. Write sale_lines
+      // 7. Write sale_lines (capturing historical avg_cost_paisa at sale time; never mutated later)
       const lineStmt = this.conn.raw.prepare(
         `INSERT INTO sale_lines (
           id, tenant_id, sale_id, line_no, item_id, unit_id, batch_id,
           qty_milli, base_qty_milli, unit_price_paisa, discount_paisa,
           tax_code, rate_bp, tax_paisa, line_total_paisa, cost_paisa
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       for (let i = 0; i < resolvedLines.length; i += 1) {
         const r = resolvedLines[i];
@@ -482,6 +490,7 @@ export class SalesService {
           r.taxCode.rateBp,
           calc.tax.paisa,
           calc.lineTotal.paisa,
+          r.avgCostPaisa,
         );
       }
       options.faultHook?.("after_lines");
@@ -517,7 +526,7 @@ export class SalesService {
           reason: "sale",
           sourceDocType: "sale",
           sourceDocId: saleId,
-          costPaisa: 0n,
+          costPaisa: r.avgCostPaisa,
         });
       }
       options.faultHook?.("after_movements");

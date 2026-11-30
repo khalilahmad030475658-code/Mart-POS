@@ -33,6 +33,15 @@ export const TopBar = memo(function TopBar({
   onOpenFbr,
 }: TopBarProps): JSX.Element {
   const perms = new Set(bootstrap.cashier.permissions);
+  const canPurchasing =
+    perms.has("manage_purchases") || perms.has("receive_goods") || perms.has("manage_suppliers");
+  const canStock =
+    perms.has("adjust_stock") ||
+    perms.has("approve_stock_take") ||
+    perms.has("view_inventory_reports");
+  const canCustomers = perms.has("manage_customers");
+  const canExpenses = perms.has("record_expenses") || perms.has("view_finance_reports");
+  const canImport = perms.has("bulk_import_items");
   const canViewReports =
     perms.has("view_sales_reports") ||
     perms.has("view_inventory_reports") ||
@@ -97,6 +106,51 @@ export const TopBar = memo(function TopBar({
           >
             {t("nav.shifts")}
           </Button>
+          {canPurchasing ? (
+            <Button
+              variant={activeView === "purchasing" ? "primary" : "secondary"}
+              data-testid="nav-purchasing"
+              onClick={() => onSelectView("purchasing")}
+            >
+              {t("nav.purchasing")}
+            </Button>
+          ) : null}
+          {canStock ? (
+            <Button
+              variant={activeView === "stock" ? "primary" : "secondary"}
+              data-testid="nav-stock"
+              onClick={() => onSelectView("stock")}
+            >
+              {t("nav.stock")}
+            </Button>
+          ) : null}
+          {canCustomers ? (
+            <Button
+              variant={activeView === "customers" ? "primary" : "secondary"}
+              data-testid="nav-customers"
+              onClick={() => onSelectView("customers")}
+            >
+              {t("nav.customers")}
+            </Button>
+          ) : null}
+          {canExpenses ? (
+            <Button
+              variant={activeView === "expenses" ? "primary" : "secondary"}
+              data-testid="nav-expenses"
+              onClick={() => onSelectView("expenses")}
+            >
+              {t("nav.expenses")}
+            </Button>
+          ) : null}
+          {canImport ? (
+            <Button
+              variant={activeView === "import" ? "primary" : "secondary"}
+              data-testid="nav-import"
+              onClick={() => onSelectView("import")}
+            >
+              {t("nav.import")}
+            </Button>
+          ) : null}
           {canViewReports ? (
             <Button
               variant={activeView === "reports" ? "primary" : "secondary"}

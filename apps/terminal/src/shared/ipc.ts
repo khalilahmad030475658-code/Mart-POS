@@ -362,6 +362,221 @@ export const ExportFullDataRequestSchema = z.object({
   licenseState: z.enum(["ACTIVE", "GRACE", "RESTRICTED", "LOCKED"]).default("ACTIVE"),
 });
 
+// ============================================================================
+// Phase 2 Purchasing, Stock Control, Customers/Khata, Expenses & Import Schemas
+// ============================================================================
+
+export const CreateSupplierRequestSchema = z.object({
+  actorId: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  phone: z.string().trim().max(40).nullable().optional(),
+  termsDays: z.number().int().min(0).max(365).default(0),
+  taxId: z.string().trim().max(40).nullable().optional(),
+});
+
+export const SupplierIdRequestSchema = z.object({
+  actorId: z.string().min(1),
+  supplierId: z.string().min(1),
+});
+
+export const RecordSupplierPaymentRequestSchema = z.object({
+  actorId: z.string().min(1),
+  supplierId: z.string().min(1),
+  amountPaisa: PositiveIntegerStringSchema,
+  method: z.string().trim().min(1).max(32),
+  reference: z.string().trim().max(120).default(""),
+});
+
+export const CreatePurchaseOrderRequestSchema = z.object({
+  actorId: z.string().min(1),
+  supplierId: z.string().min(1),
+  expectedDate: z.string().trim().max(20).nullable().optional(),
+  approveImmediately: z.boolean().default(false),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        unitId: z.string().min(1),
+        orderedMilli: PositiveIntegerStringSchema,
+        unitCostPaisa: NonNegativeIntegerStringSchema,
+      }),
+    )
+    .min(1),
+});
+
+export const PoIdRequestSchema = z.object({
+  actorId: z.string().min(1),
+  poId: z.string().min(1),
+});
+
+export const ReceiveGoodsRequestSchema = z.object({
+  actorId: z.string().min(1),
+  supplierId: z.string().min(1),
+  supplierInvoiceNo: z.string().trim().min(1).max(80),
+  poId: z.string().min(1).nullable().optional(),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        unitId: z.string().min(1),
+        receivedMilli: PositiveIntegerStringSchema,
+        freeQtyMilli: NonNegativeIntegerStringSchema.optional(),
+        unitCostPaisa: NonNegativeIntegerStringSchema,
+        batchNo: z.string().trim().max(64).nullable().optional(),
+        expiryDate: z.string().trim().max(20).nullable().optional(),
+      }),
+    )
+    .min(1),
+});
+
+export const CreateSupplierReturnRequestSchema = z.object({
+  actorId: z.string().min(1),
+  supplierId: z.string().min(1),
+  grnId: z.string().min(1).nullable().optional(),
+  reason: z.string().trim().min(1).max(200),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        unitId: z.string().min(1),
+        batchId: z.string().min(1).nullable().optional(),
+        qtyMilli: PositiveIntegerStringSchema,
+        unitCostPaisa: NonNegativeIntegerStringSchema,
+      }),
+    )
+    .min(1),
+});
+
+export const GrnIdRequestSchema = z.object({
+  actorId: z.string().min(1),
+  grnId: z.string().min(1),
+});
+
+export const CreateStockAdjustmentRequestSchema = z.object({
+  actorId: z.string().min(1),
+  reasonCode: z.enum(["damage", "expiry", "theft", "count_correction", "other"]),
+  note: z.string().trim().max(240).nullable().optional(),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        batchId: z.string().min(1).nullable().optional(),
+        qtyDeltaMilli: IntegerStringSchema,
+        note: z.string().trim().max(160).nullable().optional(),
+      }),
+    )
+    .min(1),
+});
+
+export const CreateStockTakeRequestSchema = z.object({
+  actorId: z.string().min(1),
+  scope: z.string().trim().min(1).max(80).default("full"),
+  categoryId: z.string().min(1).nullable().optional(),
+  itemIds: z.array(z.string().min(1)).optional(),
+});
+
+export const RecordStockTakeCountsRequestSchema = z.object({
+  actorId: z.string().min(1),
+  stockTakeId: z.string().min(1),
+  counts: z
+    .array(
+      z.object({
+        lineId: z.string().min(1),
+        countedMilli: IntegerStringSchema,
+      }),
+    )
+    .min(1),
+});
+
+export const ApproveStockTakeRequestSchema = z.object({
+  actorId: z.string().min(1),
+  stockTakeId: z.string().min(1),
+});
+
+export const CreateCustomerRequestSchema = z.object({
+  actorId: z.string().min(1),
+  name: z.string().trim().min(1).max(120),
+  phone: z.string().trim().max(40).nullable().optional(),
+  address: z.string().trim().max(240).nullable().optional(),
+  customerGroup: z.string().trim().max(40).optional(),
+  creditLimitPaisa: NonNegativeIntegerStringSchema.default("0"),
+});
+
+export const UpdateCustomerRequestSchema = z.object({
+  actorId: z.string().min(1),
+  customerId: z.string().min(1),
+  name: z.string().trim().min(1).max(120).optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  address: z.string().trim().max(240).nullable().optional(),
+  customerGroup: z.string().trim().max(40).optional(),
+  creditLimitPaisa: NonNegativeIntegerStringSchema.optional(),
+});
+
+export const CustomerIdRequestSchema = z.object({
+  actorId: z.string().min(1),
+  customerId: z.string().min(1),
+});
+
+export const RecordCustomerPaymentRequestSchema = z.object({
+  actorId: z.string().min(1),
+  customerId: z.string().min(1),
+  amountPaisa: PositiveIntegerStringSchema,
+  method: z.string().trim().min(1).max(32).default("cash"),
+  reference: z.string().trim().max(120).nullable().optional(),
+  printReceipt: z.boolean().default(true),
+});
+
+export const RecordExpenseRequestSchema = z.object({
+  actorId: z.string().min(1),
+  category: z.string().trim().min(1).max(80),
+  amountPaisa: PositiveIntegerStringSchema,
+  method: z.string().trim().min(1).max(32).default("cash"),
+  note: z.string().trim().max(240).nullable().optional(),
+  shiftId: z.string().min(1).nullable().optional(),
+  businessDate: z.string().trim().max(20).nullable().optional(),
+});
+
+export const CreateRecurringExpenseRequestSchema = z.object({
+  actorId: z.string().min(1),
+  category: z.string().trim().min(1).max(80),
+  amountPaisa: PositiveIntegerStringSchema,
+  method: z.string().trim().min(1).max(32).default("cash"),
+  cadence: z.enum(["daily", "weekly", "monthly"]),
+  note: z.string().trim().max(240).nullable().optional(),
+});
+
+export const PostRecurringExpenseRequestSchema = z.object({
+  actorId: z.string().min(1),
+  recurringId: z.string().min(1),
+});
+
+export const DateRangeActorRequestSchema = z.object({
+  actorId: z.string().min(1),
+  fromDate: z.string().optional(),
+  toDate: z.string().optional(),
+});
+
+export const ExportDayBookRequestSchema = DateRangeActorRequestSchema.extend({
+  format: z.enum(["csv", "xlsx"]),
+});
+
+export const ImportTemplateRequestSchema = z.object({
+  actorId: z.string().min(1),
+  format: z.enum(["csv", "xlsx"]),
+});
+
+export const ImportPayloadRequestSchema = z.object({
+  actorId: z.string().min(1),
+  filename: z.string().trim().min(1).max(160),
+  format: z.enum(["csv", "xlsx"]),
+  contentBase64: z.string().min(1),
+});
+
+export const UndoImportRequestSchema = z.object({
+  actorId: z.string().min(1),
+  batchId: z.string().min(1),
+});
+
 export interface CatalogItemWire {
   readonly item: {
     readonly id: string;
@@ -853,6 +1068,361 @@ export interface TerminalApi {
     readonly zipBase64: string;
     readonly licenseState: string;
   }>;
+  // Phase 2 Purchasing, Stock Control, Customers/Khata, Expenses & Bulk Import
+  getPurchasingDashboard(actorId: string): Promise<PurchasingDashboardWire>;
+  createSupplier(input: z.infer<typeof CreateSupplierRequestSchema>): Promise<SupplierWire>;
+  deactivateSupplier(
+    input: z.infer<typeof SupplierIdRequestSchema>,
+  ): Promise<{ readonly ok: true }>;
+  getSupplierStatement(
+    input: z.infer<typeof SupplierIdRequestSchema>,
+  ): Promise<SupplierStatementWire>;
+  recordSupplierPayment(
+    input: z.infer<typeof RecordSupplierPaymentRequestSchema>,
+  ): Promise<{ readonly ledgerId: string; readonly newBalancePaisa: string }>;
+  createPurchaseOrder(
+    input: z.infer<typeof CreatePurchaseOrderRequestSchema>,
+  ): Promise<PurchaseOrderWire>;
+  approvePurchaseOrder(input: z.infer<typeof PoIdRequestSchema>): Promise<{ readonly ok: true }>;
+  formatPurchaseOrderWhatsApp(
+    input: z.infer<typeof PoIdRequestSchema>,
+  ): Promise<{ readonly text: string }>;
+  receiveGoods(input: z.infer<typeof ReceiveGoodsRequestSchema>): Promise<GoodsReceiptResultWire>;
+  createSupplierReturn(
+    input: z.infer<typeof CreateSupplierReturnRequestSchema>,
+  ): Promise<{ readonly id: string; readonly returnNumber: string; readonly totalPaisa: string }>;
+  generateGrnLabels(
+    input: z.infer<typeof GrnIdRequestSchema>,
+  ): Promise<readonly BarcodeLabelWire[]>;
+  getStockControlDashboard(actorId: string): Promise<StockControlDashboardWire>;
+  createStockAdjustment(
+    input: z.infer<typeof CreateStockAdjustmentRequestSchema>,
+  ): Promise<{ readonly id: string; readonly lineCount: number }>;
+  createStockTake(input: z.infer<typeof CreateStockTakeRequestSchema>): Promise<StockTakeWire>;
+  recordStockTakeCounts(
+    input: z.infer<typeof RecordStockTakeCountsRequestSchema>,
+  ): Promise<StockTakeWire>;
+  approveStockTake(
+    input: z.infer<typeof ApproveStockTakeRequestSchema>,
+  ): Promise<{ readonly stockTake: StockTakeWire; readonly movementsPosted: number }>;
+  listCustomersFull(actorId: string): Promise<readonly CustomerFullWire[]>;
+  createCustomer(input: z.infer<typeof CreateCustomerRequestSchema>): Promise<CustomerFullWire>;
+  updateCustomer(input: z.infer<typeof UpdateCustomerRequestSchema>): Promise<CustomerFullWire>;
+  deactivateCustomer(
+    input: z.infer<typeof CustomerIdRequestSchema>,
+  ): Promise<{ readonly ok: true }>;
+  recordCustomerPayment(
+    input: z.infer<typeof RecordCustomerPaymentRequestSchema>,
+  ): Promise<CustomerPaymentResultWire>;
+  getCustomerStatement(
+    input: z.infer<typeof CustomerIdRequestSchema>,
+  ): Promise<CustomerStatementWire>;
+  getExpensesDashboard(
+    input: z.infer<typeof DateRangeActorRequestSchema>,
+  ): Promise<ExpensesDashboardWire>;
+  recordExpense(input: z.infer<typeof RecordExpenseRequestSchema>): Promise<ExpenseWire>;
+  createRecurringExpense(
+    input: z.infer<typeof CreateRecurringExpenseRequestSchema>,
+  ): Promise<RecurringExpenseWire>;
+  postRecurringExpense(
+    input: z.infer<typeof PostRecurringExpenseRequestSchema>,
+  ): Promise<ExpenseWire>;
+  exportDayBook(input: z.infer<typeof ExportDayBookRequestSchema>): Promise<{
+    readonly filename: string;
+    readonly mimeType: string;
+    readonly dataBase64: string;
+  }>;
+  getImportDashboard(actorId: string): Promise<{ readonly batches: readonly ImportBatchWire[] }>;
+  downloadImportTemplate(input: z.infer<typeof ImportTemplateRequestSchema>): Promise<{
+    readonly filename: string;
+    readonly mimeType: string;
+    readonly dataBase64: string;
+  }>;
+  previewImport(input: z.infer<typeof ImportPayloadRequestSchema>): Promise<ImportPreviewWire>;
+  applyImport(input: z.infer<typeof ImportPayloadRequestSchema>): Promise<ImportApplyWire>;
+  undoImport(input: z.infer<typeof UndoImportRequestSchema>): Promise<{
+    readonly batchId: string;
+    readonly deletedCount: number;
+    readonly deactivatedCount: number;
+  }>;
+}
+
+export interface SupplierWire {
+  readonly id: string;
+  readonly name: string;
+  readonly phone: string | null;
+  readonly termsDays: number;
+  readonly taxId: string | null;
+  readonly active: boolean;
+  readonly balancePaisa: string;
+}
+
+export interface SupplierLedgerEntryWire {
+  readonly id: string;
+  readonly entryDate: string;
+  readonly kind: string;
+  readonly debitPaisa: string;
+  readonly creditPaisa: string;
+  readonly runningBalancePaisa: string;
+  readonly sourceDocType: string;
+  readonly sourceDocId: string;
+}
+
+export interface SupplierStatementWire {
+  readonly supplier: SupplierWire;
+  readonly entries: readonly SupplierLedgerEntryWire[];
+  readonly statementText: string;
+  readonly pdfBase64: string;
+}
+
+export interface PurchaseOrderWire {
+  readonly id: string;
+  readonly poNumber: string;
+  readonly supplierId: string;
+  readonly supplierName: string;
+  readonly status: "DRAFT" | "APPROVED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+  readonly expectedDate: string | null;
+  readonly totalPaisa: string;
+  readonly createdAt: string;
+  readonly lines: readonly {
+    readonly id: string;
+    readonly itemId: string;
+    readonly itemName: string;
+    readonly unitId: string;
+    readonly unitName: string;
+    readonly orderedMilli: string;
+    readonly receivedMilli: string;
+    readonly unitCostPaisa: string;
+  }[];
+}
+
+export interface GoodsReceiptSummaryWire {
+  readonly id: string;
+  readonly grnNumber: string;
+  readonly supplierId: string;
+  readonly supplierName: string;
+  readonly supplierInvoiceNo: string;
+  readonly poId: string | null;
+  readonly totalPaisa: string;
+  readonly lineCount: number;
+  readonly createdAt: string;
+}
+
+export interface GoodsReceiptResultWire {
+  readonly id: string;
+  readonly grnNumber: string;
+  readonly supplierId: string;
+  readonly supplierInvoiceNo: string;
+  readonly totalPaisa: string;
+  readonly lineCount: number;
+  readonly createdBatchIds: readonly string[];
+  readonly updatedAvgCosts: readonly { readonly itemId: string; readonly avgCostPaisa: string }[];
+}
+
+export interface BarcodeLabelWire {
+  readonly itemCode: string;
+  readonly itemName: string;
+  readonly barcode: string;
+  readonly priceText: string;
+  readonly batchNo: string | null;
+  readonly expiryDate: string | null;
+  readonly copies: number;
+  readonly zpl: string;
+}
+
+export interface PurchasingItemOptionWire {
+  readonly itemId: string;
+  readonly code: string;
+  readonly nameEn: string;
+  readonly avgCostPaisa: string;
+  readonly units: readonly {
+    readonly unitId: string;
+    readonly unitName: string;
+    readonly factorToBaseMilli: string;
+  }[];
+}
+
+export interface PurchasingDashboardWire {
+  readonly suppliers: readonly SupplierWire[];
+  readonly purchaseOrders: readonly PurchaseOrderWire[];
+  readonly goodsReceipts: readonly GoodsReceiptSummaryWire[];
+  readonly itemOptions: readonly PurchasingItemOptionWire[];
+}
+
+export interface StockTakeWire {
+  readonly id: string;
+  readonly scope: string;
+  readonly status: "PLANNED" | "COUNTING" | "REVIEW" | "APPROVED" | "CANCELLED";
+  readonly approvedBy: string | null;
+  readonly createdAt: string;
+  readonly lines: readonly {
+    readonly id: string;
+    readonly itemId: string;
+    readonly itemCode: string;
+    readonly itemName: string;
+    readonly batchId: string | null;
+    readonly systemMilli: string;
+    readonly countedMilli: string;
+    readonly varianceMilli: string;
+  }[];
+}
+
+export interface StockControlDashboardWire {
+  readonly stockTakes: readonly StockTakeWire[];
+  readonly expiryBuckets: readonly {
+    readonly batchId: string;
+    readonly itemCode: string;
+    readonly itemName: string;
+    readonly batchNo: string;
+    readonly expiryDate: string;
+    readonly bucket: "expired" | "30d" | "60d" | "90d" | "later";
+    readonly onHandMilli: string;
+  }[];
+  readonly reorderSuggestions: readonly {
+    readonly itemId: string;
+    readonly itemCode: string;
+    readonly itemName: string;
+    readonly baseUnit: string;
+    readonly onHandMilli: string;
+    readonly reorderLevelMilli: string;
+    readonly suggestedOrderMilli: string;
+  }[];
+  readonly deadStock: readonly {
+    readonly itemId: string;
+    readonly itemCode: string;
+    readonly itemName: string;
+    readonly onHandMilli: string;
+    readonly lastSoldDate: string | null;
+  }[];
+  readonly reconciliationMismatchCount: number;
+  readonly itemOptions: readonly {
+    readonly itemId: string;
+    readonly code: string;
+    readonly nameEn: string;
+  }[];
+}
+
+export interface CustomerFullWire extends CustomerWire {
+  readonly address: string | null;
+  readonly active: boolean;
+}
+
+export interface CustomerLedgerEntryWire {
+  readonly id: string;
+  readonly entryDate: string;
+  readonly kind: string;
+  readonly debitPaisa: string;
+  readonly creditPaisa: string;
+  readonly runningBalancePaisa: string;
+  readonly sourceDocType: string;
+  readonly sourceDocId: string;
+}
+
+export interface CustomerStatementWire {
+  readonly customer: CustomerFullWire;
+  readonly entries: readonly CustomerLedgerEntryWire[];
+  readonly statementText: string;
+  readonly pdfBase64: string;
+}
+
+export interface CustomerPaymentResultWire {
+  readonly ledgerId: string;
+  readonly customerId: string;
+  readonly customerName: string;
+  readonly amountPaisa: string;
+  readonly previousBalancePaisa: string;
+  readonly newBalancePaisa: string;
+  readonly method: string;
+  readonly reference: string;
+  readonly paymentReceiptLines: readonly string[];
+  readonly printed: boolean;
+}
+
+export interface ExpenseWire {
+  readonly id: string;
+  readonly category: string;
+  readonly amountPaisa: string;
+  readonly method: string;
+  readonly note: string | null;
+  readonly businessDate: string;
+  readonly createdAt: string;
+}
+
+export interface RecurringExpenseWire {
+  readonly id: string;
+  readonly category: string;
+  readonly amountPaisa: string;
+  readonly method: string;
+  readonly cadence: "daily" | "weekly" | "monthly";
+  readonly note: string | null;
+  readonly lastPostedDate: string | null;
+}
+
+export interface ExpensesDashboardWire {
+  readonly fromDate: string;
+  readonly toDate: string;
+  readonly expenses: readonly ExpenseWire[];
+  readonly recurring: readonly RecurringExpenseWire[];
+  readonly dayBook: readonly {
+    readonly date: string;
+    readonly kind: string;
+    readonly reference: string;
+    readonly cashInPaisa: string;
+    readonly cashOutPaisa: string;
+  }[];
+  readonly cashInPaisa: string;
+  readonly cashOutPaisa: string;
+  readonly netCashFlowPaisa: string;
+  readonly netSalesPaisa: string;
+  readonly cogsPaisa: string;
+  readonly grossProfitPaisa: string;
+  readonly expensesPaisa: string;
+  readonly netProfitPaisa: string;
+}
+
+export interface ImportBatchWire {
+  readonly id: string;
+  readonly filename: string;
+  readonly format: "csv" | "xlsx";
+  readonly totalRows: number;
+  readonly validRows: number;
+  readonly errorRows: number;
+  readonly appliedRows: number;
+  readonly status: "APPLIED" | "UNDONE";
+  readonly createdAt: string;
+  readonly undoneAt: string | null;
+}
+
+export interface ImportPreviewWire {
+  readonly filename: string;
+  readonly format: "csv" | "xlsx";
+  readonly totalRows: number;
+  readonly validCount: number;
+  readonly errorCount: number;
+  readonly errors: readonly {
+    readonly rowNumber: number;
+    readonly code: string;
+    readonly reason: string;
+  }[];
+  readonly sampleValid: readonly {
+    readonly code: string;
+    readonly nameEn: string;
+    readonly barcode: string;
+    readonly pricePaisa: string;
+  }[];
+}
+
+export interface ImportApplyWire {
+  readonly batchId: string;
+  readonly totalRows: number;
+  readonly validCount: number;
+  readonly errorCount: number;
+  readonly appliedCount: number;
+  readonly errors: readonly {
+    readonly rowNumber: number;
+    readonly code: string;
+    readonly reason: string;
+  }[];
 }
 
 export const IPC_CHANNELS = {
@@ -904,6 +1474,39 @@ export const IPC_CHANNELS = {
   createBackup: "backup:create",
   verifyBackupDrill: "backup:verifyDrill",
   exportFullShopData: "backup:exportFullData",
+  // Phase 2 Purchasing, Stock Control, Customers/Khata, Expenses & Bulk Import
+  getPurchasingDashboard: "purchasing:getDashboard",
+  createSupplier: "purchasing:createSupplier",
+  deactivateSupplier: "purchasing:deactivateSupplier",
+  getSupplierStatement: "purchasing:getSupplierStatement",
+  recordSupplierPayment: "purchasing:recordSupplierPayment",
+  createPurchaseOrder: "purchasing:createPo",
+  approvePurchaseOrder: "purchasing:approvePo",
+  formatPurchaseOrderWhatsApp: "purchasing:formatPoWhatsApp",
+  receiveGoods: "purchasing:receiveGoods",
+  createSupplierReturn: "purchasing:createReturn",
+  generateGrnLabels: "purchasing:generateGrnLabels",
+  getStockControlDashboard: "stock:getDashboard",
+  createStockAdjustment: "stock:createAdjustment",
+  createStockTake: "stock:createStockTake",
+  recordStockTakeCounts: "stock:recordCounts",
+  approveStockTake: "stock:approveStockTake",
+  listCustomersFull: "customers:listFull",
+  createCustomer: "customers:create",
+  updateCustomer: "customers:update",
+  deactivateCustomer: "customers:deactivate",
+  recordCustomerPayment: "customers:recordPayment",
+  getCustomerStatement: "customers:getStatement",
+  getExpensesDashboard: "expenses:getDashboard",
+  recordExpense: "expenses:record",
+  createRecurringExpense: "expenses:createRecurring",
+  postRecurringExpense: "expenses:postRecurring",
+  exportDayBook: "expenses:exportDayBook",
+  getImportDashboard: "import:getDashboard",
+  downloadImportTemplate: "import:downloadTemplate",
+  previewImport: "import:preview",
+  applyImport: "import:apply",
+  undoImport: "import:undo",
 } as const;
 
 export { IntegerStringSchema };

@@ -24,26 +24,47 @@ import {
 } from "../../renderer/lib/scanner.js";
 import {
   ActorOnlyRequestSchema,
+  ApproveStockTakeRequestSchema,
   bigintFromWire,
   bigintToWire,
   BlindCloseShiftRequestSchema,
   CloseBusinessDayRequestSchema,
   CreateBackupRequestSchema,
+  CreateCustomerRequestSchema,
+  CreatePurchaseOrderRequestSchema,
+  CreateRecurringExpenseRequestSchema,
   CreateRoleRequestSchema,
+  CreateStockAdjustmentRequestSchema,
+  CreateStockTakeRequestSchema,
+  CreateSupplierRequestSchema,
+  CreateSupplierReturnRequestSchema,
   CreateUserRequestSchema,
+  CustomerIdRequestSchema,
+  DateRangeActorRequestSchema,
   DrawerAuditRequestSchema,
   DraftIdRequestSchema,
+  ExportDayBookRequestSchema,
   ExportFullDataRequestSchema,
   ExportReportRequestSchema,
   FinalizeBillRequestSchema,
+  GrnIdRequestSchema,
+  ImportPayloadRequestSchema,
+  ImportTemplateRequestSchema,
   LoginPasswordRequestSchema,
   LookupBarcodeRequestSchema,
   OpenShiftRequestSchema,
+  PoIdRequestSchema,
+  PostRecurringExpenseRequestSchema,
   PreviewReceiptRequestSchema,
   PrintShiftReportRequestSchema,
   QuickAddItemRequestSchema,
   QuickTabRequestSchema,
+  ReceiveGoodsRequestSchema,
   RecordCashMovementRequestSchema,
+  RecordCustomerPaymentRequestSchema,
+  RecordExpenseRequestSchema,
+  RecordStockTakeCountsRequestSchema,
+  RecordSupplierPaymentRequestSchema,
   ReprintSaleRequestSchema,
   RetryPrintJobRequestSchema,
   RunReportRequestSchema,
@@ -51,10 +72,13 @@ import {
   SearchCustomersRequestSchema,
   SearchItemsRequestSchema,
   SetSimulatedPrinterFaultRequestSchema,
+  SupplierIdRequestSchema,
   SwitchUserPinRequestSchema,
   TestDrawerRequestSchema,
   TestPrintRequestSchema,
   TestScaleBarcodeRequestSchema,
+  UndoImportRequestSchema,
+  UpdateCustomerRequestSchema,
   UpdatePrinterConfigRequestSchema,
   UpdateRolePermissionsRequestSchema,
   UpdateUserRequestSchema,
@@ -62,12 +86,16 @@ import {
   VerifyManagerApprovalRequestSchema,
   VoidLineAuditRequestSchema,
   type CatalogItemWire,
+  type CustomerFullWire,
   type CustomerWire,
   type DraftLineHydratedWire,
   type HeldBillSummaryWire,
   type HydratedDraftWire,
   type LookupBarcodeResponseWire,
+  type PurchaseOrderWire,
   type ShiftReportWire,
+  type StockTakeWire,
+  type SupplierWire,
   type TerminalBootstrapWire,
 } from "../../shared/ipc.js";
 import {
@@ -75,6 +103,7 @@ import {
   HardwareDiagnosticsService,
   PrintQueueService,
   type PrinterConfig,
+  type ReceiptDocument,
 } from "../hardware/index.js";
 import { AuditService } from "./audit-service.js";
 import { AuthService } from "./auth-service.js";
@@ -86,6 +115,8 @@ import {
   type QuickTabKind,
 } from "./catalog-service.js";
 import { CustomerService, type CustomerSummary } from "./customer-service.js";
+import { ExpenseService } from "./expense-service.js";
+import { ItemImportService } from "./item-import-service.js";
 import { ALL_PERMISSIONS } from "./permissions.js";
 import { ReportsService } from "./reports-service.js";
 import { SalesService, type FinalizedBillResult } from "./sales-service.js";
@@ -95,7 +126,13 @@ import {
   ShiftService,
   type ShiftReportSummary,
 } from "./shift-service.js";
+import { StockControlService, type StockTakeSummary } from "./stock-control-service.js";
 import { StockService } from "./stock-service.js";
+import {
+  SupplierPurchasingService,
+  type PurchaseOrderSummary,
+  type SupplierSummary,
+} from "./supplier-purchasing-service.js";
 import type { FinalizeBillInput } from "@mart-pos/schemas";
 
 export interface DraftLineInput {
@@ -312,6 +349,75 @@ function toShiftReportWire(r: ShiftReportSummary): ShiftReportWire {
   };
 }
 
+function toSupplierWire(s: SupplierSummary): SupplierWire {
+  return {
+    id: s.id,
+    name: s.name,
+    phone: s.phone,
+    termsDays: s.termsDays,
+    taxId: s.taxId,
+    active: s.active,
+    balancePaisa: bigintToWire(s.balancePaisa),
+  };
+}
+
+function toPurchaseOrderWire(po: PurchaseOrderSummary): PurchaseOrderWire {
+  return {
+    id: po.id,
+    poNumber: po.poNumber,
+    supplierId: po.supplierId,
+    supplierName: po.supplierName,
+    status: po.status,
+    expectedDate: po.expectedDate,
+    totalPaisa: bigintToWire(po.totalPaisa),
+    createdAt: po.createdAt,
+    lines: po.lines.map((l) => ({
+      id: l.id,
+      itemId: l.itemId,
+      itemName: l.itemName,
+      unitId: l.unitId,
+      unitName: l.unitName,
+      orderedMilli: bigintToWire(l.orderedMilli),
+      receivedMilli: bigintToWire(l.receivedMilli),
+      unitCostPaisa: bigintToWire(l.unitCostPaisa),
+    })),
+  };
+}
+
+function toStockTakeWire(st: StockTakeSummary): StockTakeWire {
+  return {
+    id: st.id,
+    scope: st.scope,
+    status: st.status,
+    approvedBy: st.approvedBy,
+    createdAt: st.createdAt,
+    lines: st.lines.map((l) => ({
+      id: l.id,
+      itemId: l.itemId,
+      itemCode: l.itemCode,
+      itemName: l.itemName,
+      batchId: l.batchId,
+      systemMilli: bigintToWire(l.systemMilli),
+      countedMilli: bigintToWire(l.countedMilli),
+      varianceMilli: bigintToWire(l.varianceMilli),
+    })),
+  };
+}
+
+function toCustomerFullWire(c: CustomerSummary): CustomerFullWire {
+  return {
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    address: c.address,
+    customerGroup: c.customerGroup,
+    creditLimitPaisa: bigintToWire(c.creditLimitPaisa),
+    balancePaisa: bigintToWire(c.balancePaisa),
+    availableCreditPaisa: bigintToWire(c.availableCreditPaisa),
+    active: c.active,
+  };
+}
+
 export class CheckoutController {
   public readonly audit: AuditService;
   public readonly auth: AuthService;
@@ -322,6 +428,10 @@ export class CheckoutController {
   public readonly sales: SalesService;
   public readonly reports: ReportsService;
   public readonly backups: BackupService;
+  public readonly purchasing: SupplierPurchasingService;
+  public readonly stockControl: StockControlService;
+  public readonly expenses: ExpenseService;
+  public readonly importer: ItemImportService;
   public readonly fakePrinter: FakePrinter;
   public readonly printQueue: PrintQueueService;
   public readonly hardware: HardwareDiagnosticsService;
@@ -338,7 +448,7 @@ export class CheckoutController {
     this.audit = new AuditService(conn, clock, tenantId, branchId, terminalCode);
     this.auth = new AuthService(conn, clock, this.audit, tenantId, branchId);
     this.catalog = new CatalogService(conn, clock, tenantId, branchId);
-    this.customers = new CustomerService(conn, clock, tenantId);
+    this.customers = new CustomerService(conn, clock, tenantId, branchId, this.audit);
     this.stock = new StockService(conn, clock, tenantId, branchId);
     this.shifts = new ShiftService(conn, clock, this.audit, tenantId, branchId, terminalCode);
     this.sales = new SalesService(
@@ -352,6 +462,25 @@ export class CheckoutController {
     );
     this.reports = new ReportsService(conn, clock, this.sales, tenantId, branchId);
     this.backups = new BackupService(conn, clock, this.audit, this.reports, tenantId, branchId);
+    this.purchasing = new SupplierPurchasingService(
+      conn,
+      clock,
+      this.stock,
+      this.audit,
+      tenantId,
+      branchId,
+      terminalCode,
+    );
+    this.stockControl = new StockControlService(
+      conn,
+      clock,
+      this.stock,
+      this.audit,
+      tenantId,
+      branchId,
+    );
+    this.expenses = new ExpenseService(conn, clock, this.audit, tenantId, branchId);
+    this.importer = new ItemImportService(conn, clock, this.audit, tenantId, branchId);
     this.fakePrinter = fakePrinter ?? new FakePrinter();
     let diagRef: HardwareDiagnosticsService | null = null;
     this.printQueue = new PrintQueueService(
@@ -847,6 +976,10 @@ export class CheckoutController {
           primaryBarcode: item.barcode,
           ...(item.extraUnits ? { extraUnits: [...item.extraUnits] } : {}),
         });
+        const openingCostPaisa = item.pricePaisa - 2_000n > 0n ? item.pricePaisa - 2_000n : 0n;
+        conn.raw
+          .prepare("UPDATE items SET avg_cost_paisa = ? WHERE tenant_id = ? AND id = ?")
+          .run(openingCostPaisa, tenantId, created.id);
         ctrl.stock.recordMovement({
           itemId: created.id,
           batchId: null,
@@ -854,7 +987,25 @@ export class CheckoutController {
           reason: "purchase_receipt",
           sourceDocType: "opening",
           sourceDocId: "demo-open-1",
-          costPaisa: item.pricePaisa - 2_000n > 0n ? item.pricePaisa - 2_000n : 0n,
+          costPaisa: openingCostPaisa,
+        });
+      }
+
+      const ownerUser = ctrl.auth.listUsers().find((u) => u.login === "owner");
+      if (ownerUser) {
+        ctrl.purchasing.createSupplier({
+          name: "Lahore Wholesale Distributors",
+          phone: "042-37112233",
+          termsDays: 15,
+          taxId: "NTN-4120987-1",
+          actorId: ownerUser.id,
+        });
+        ctrl.purchasing.createSupplier({
+          name: "Karachi Metro Traders",
+          phone: "021-35449900",
+          termsDays: 30,
+          taxId: "NTN-7821045-3",
+          actorId: ownerUser.id,
         });
       }
 
@@ -2253,6 +2404,650 @@ export class CheckoutController {
           zipBase64: exported.zipBase64,
           licenseState: exported.licenseState,
         };
+      }
+
+      // ======================================================================
+      // Phase 2 Purchasing, Stock Control, Customers/Khata, Expenses & Import
+      // ======================================================================
+
+      case "purchasing:getDashboard": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        const perms = new Set(this.auth.getUserPermissions(req.actorId));
+        if (
+          !perms.has("manage_purchases") &&
+          !perms.has("receive_goods") &&
+          !perms.has("manage_suppliers")
+        ) {
+          this.auth.requirePermission(req.actorId, "manage_purchases", "purchasing", this.tenantId);
+        }
+        const itemRows = this.conn.raw
+          .prepare(
+            `SELECT id, code, name_en, avg_cost_paisa
+             FROM items
+             WHERE tenant_id = ? AND active = 1
+             ORDER BY code ASC
+             LIMIT 100`,
+          )
+          .all(this.tenantId) as {
+          id: string;
+          code: string;
+          name_en: string;
+          avg_cost_paisa: number | bigint;
+        }[];
+        const unitStmt = this.conn.raw.prepare(
+          `SELECT id, unit_name, factor_to_base_milli
+           FROM item_units
+           WHERE tenant_id = ? AND item_id = ?
+           ORDER BY is_base DESC, factor_to_base_milli ASC`,
+        );
+        return {
+          suppliers: this.purchasing.listSuppliers(true).map(toSupplierWire),
+          purchaseOrders: this.purchasing.listPurchaseOrders(40).map(toPurchaseOrderWire),
+          goodsReceipts: this.purchasing.listGoodsReceipts(40).map((g) => ({
+            ...g,
+            totalPaisa: bigintToWire(g.totalPaisa),
+          })),
+          itemOptions: itemRows.map((it) => {
+            const units = unitStmt.all(this.tenantId, it.id) as {
+              id: string;
+              unit_name: string;
+              factor_to_base_milli: number | bigint;
+            }[];
+            return {
+              itemId: it.id,
+              code: it.code,
+              nameEn: it.name_en,
+              avgCostPaisa: bigintToWire(toBigIntValue(it.avg_cost_paisa)),
+              units: units.map((u) => ({
+                unitId: u.id,
+                unitName: u.unit_name,
+                factorToBaseMilli: bigintToWire(toBigIntValue(u.factor_to_base_milli)),
+              })),
+            };
+          }),
+        };
+      }
+
+      case "purchasing:createSupplier": {
+        const req = CreateSupplierRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_suppliers", "supplier", "new");
+        return toSupplierWire(
+          this.purchasing.createSupplier({
+            name: req.name,
+            phone: req.phone ?? null,
+            termsDays: req.termsDays,
+            taxId: req.taxId ?? null,
+            actorId: req.actorId,
+          }),
+        );
+      }
+
+      case "purchasing:deactivateSupplier": {
+        const req = SupplierIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_suppliers", "supplier", req.supplierId);
+        this.purchasing.deactivateSupplier(req.supplierId, req.actorId);
+        return { ok: true };
+      }
+
+      case "purchasing:getSupplierStatement": {
+        const req = SupplierIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_suppliers", "supplier", req.supplierId);
+        const stmt = this.purchasing.getSupplierStatement(req.supplierId);
+        return {
+          supplier: toSupplierWire(stmt.supplier),
+          entries: stmt.entries.map((e) => ({
+            id: e.id,
+            entryDate: e.entryDate,
+            kind: e.kind,
+            debitPaisa: bigintToWire(e.debitPaisa),
+            creditPaisa: bigintToWire(e.creditPaisa),
+            runningBalancePaisa: bigintToWire(e.runningBalancePaisa),
+            sourceDocType: e.sourceDocType,
+            sourceDocId: e.sourceDocId,
+          })),
+          statementText: stmt.statementText,
+          pdfBase64: stmt.pdfBase64,
+        };
+      }
+
+      case "purchasing:recordSupplierPayment": {
+        const req = RecordSupplierPaymentRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_suppliers", "supplier", req.supplierId);
+        const paid = this.purchasing.recordSupplierPayment({
+          supplierId: req.supplierId,
+          amountPaisa: bigintFromWire(req.amountPaisa),
+          method: req.method,
+          reference: req.reference,
+          actorId: req.actorId,
+        });
+        return {
+          ledgerId: paid.ledgerId,
+          newBalancePaisa: bigintToWire(paid.newBalancePaisa),
+        };
+      }
+
+      case "purchasing:createPo": {
+        const req = CreatePurchaseOrderRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_purchases", "purchase_order", "new");
+        return toPurchaseOrderWire(
+          this.purchasing.createPurchaseOrder({
+            supplierId: req.supplierId,
+            expectedDate: req.expectedDate ?? null,
+            approveImmediately: req.approveImmediately,
+            actorId: req.actorId,
+            lines: req.lines.map((l) => ({
+              itemId: l.itemId,
+              unitId: l.unitId,
+              orderedMilli: bigintFromWire(l.orderedMilli),
+              unitCostPaisa: bigintFromWire(l.unitCostPaisa),
+            })),
+          }),
+        );
+      }
+
+      case "purchasing:approvePo": {
+        const req = PoIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_purchases", "purchase_order", req.poId);
+        this.purchasing.approvePurchaseOrder(req.poId, req.actorId);
+        return { ok: true };
+      }
+
+      case "purchasing:formatPoWhatsApp": {
+        const req = PoIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_purchases", "purchase_order", req.poId);
+        return { text: this.purchasing.formatPurchaseOrderWhatsApp(req.poId) };
+      }
+
+      case "purchasing:receiveGoods": {
+        const req = ReceiveGoodsRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "receive_goods", "goods_receipt", "new");
+        const received = this.purchasing.receiveGoods({
+          supplierId: req.supplierId,
+          supplierInvoiceNo: req.supplierInvoiceNo,
+          poId: req.poId ?? null,
+          actorId: req.actorId,
+          lines: req.lines.map((l) => ({
+            itemId: l.itemId,
+            unitId: l.unitId,
+            receivedMilli: bigintFromWire(l.receivedMilli),
+            ...(l.freeQtyMilli !== undefined
+              ? { freeQtyMilli: bigintFromWire(l.freeQtyMilli) }
+              : {}),
+            unitCostPaisa: bigintFromWire(l.unitCostPaisa),
+            batchNo: l.batchNo ?? null,
+            expiryDate: l.expiryDate ?? null,
+          })),
+        });
+        return {
+          ...received,
+          totalPaisa: bigintToWire(received.totalPaisa),
+          updatedAvgCosts: received.updatedAvgCosts.map((u) => ({
+            itemId: u.itemId,
+            avgCostPaisa: bigintToWire(u.avgCostPaisa),
+          })),
+        };
+      }
+
+      case "purchasing:createReturn": {
+        const req = CreateSupplierReturnRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "receive_goods", "supplier_return", "new");
+        const ret = this.purchasing.createSupplierReturn({
+          supplierId: req.supplierId,
+          grnId: req.grnId ?? null,
+          reason: req.reason,
+          actorId: req.actorId,
+          lines: req.lines.map((l) => ({
+            itemId: l.itemId,
+            unitId: l.unitId,
+            batchId: l.batchId ?? null,
+            qtyMilli: bigintFromWire(l.qtyMilli),
+            unitCostPaisa: bigintFromWire(l.unitCostPaisa),
+          })),
+        });
+        return {
+          id: ret.id,
+          returnNumber: ret.returnNumber,
+          totalPaisa: bigintToWire(ret.totalPaisa),
+        };
+      }
+
+      case "purchasing:generateGrnLabels": {
+        const req = GrnIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "receive_goods", "goods_receipt", req.grnId);
+        return this.purchasing.generateGrnBarcodeLabels(req.grnId);
+      }
+
+      case "stock:getDashboard": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        const perms = new Set(this.auth.getUserPermissions(req.actorId));
+        if (
+          !perms.has("adjust_stock") &&
+          !perms.has("approve_stock_take") &&
+          !perms.has("view_inventory_reports")
+        ) {
+          this.auth.requirePermission(req.actorId, "adjust_stock", "stock", this.tenantId);
+        }
+        const items = this.conn.raw
+          .prepare(
+            "SELECT id, code, name_en FROM items WHERE tenant_id = ? AND active = 1 ORDER BY code ASC LIMIT 100",
+          )
+          .all(this.tenantId) as { id: string; code: string; name_en: string }[];
+        return {
+          stockTakes: this.stockControl.listStockTakes(20).map(toStockTakeWire),
+          expiryBuckets: this.stockControl.getExpiryBuckets().map((b) => ({
+            ...b,
+            onHandMilli: bigintToWire(b.onHandMilli),
+          })),
+          reorderSuggestions: this.stockControl.getReorderSuggestions().map((r) => ({
+            ...r,
+            onHandMilli: bigintToWire(r.onHandMilli),
+            reorderLevelMilli: bigintToWire(r.reorderLevelMilli),
+            suggestedOrderMilli: bigintToWire(r.suggestedOrderMilli),
+          })),
+          deadStock: this.stockControl.getDeadStock(60).map((d) => ({
+            ...d,
+            onHandMilli: bigintToWire(d.onHandMilli),
+          })),
+          reconciliationMismatchCount: this.stock.reconcileAll().length,
+          itemOptions: items.map((i) => ({ itemId: i.id, code: i.code, nameEn: i.name_en })),
+        };
+      }
+
+      case "stock:createAdjustment": {
+        const req = CreateStockAdjustmentRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "adjust_stock", "stock_adjustment", "new");
+        return this.stockControl.createStockAdjustment({
+          reasonCode: req.reasonCode,
+          note: req.note ?? null,
+          approvedBy: req.actorId,
+          lines: req.lines.map((l) => ({
+            itemId: l.itemId,
+            batchId: l.batchId ?? null,
+            qtyDeltaMilli: bigintFromWire(l.qtyDeltaMilli),
+            note: l.note ?? null,
+          })),
+        });
+      }
+
+      case "stock:createStockTake": {
+        const req = CreateStockTakeRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "adjust_stock", "stock_take", "new");
+        return toStockTakeWire(
+          this.stockControl.createStockTake({
+            scope: req.scope,
+            categoryId: req.categoryId ?? null,
+            ...(req.itemIds ? { itemIds: req.itemIds } : {}),
+            actorId: req.actorId,
+          }),
+        );
+      }
+
+      case "stock:recordCounts": {
+        const req = RecordStockTakeCountsRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "adjust_stock", "stock_take", req.stockTakeId);
+        return toStockTakeWire(
+          this.stockControl.recordStockTakeCounts({
+            stockTakeId: req.stockTakeId,
+            counts: req.counts.map((c) => ({
+              lineId: c.lineId,
+              countedMilli: bigintFromWire(c.countedMilli),
+            })),
+          }),
+        );
+      }
+
+      case "stock:approveStockTake": {
+        const req = ApproveStockTakeRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(
+          req.actorId,
+          "approve_stock_take",
+          "stock_take",
+          req.stockTakeId,
+        );
+        const approved = this.stockControl.approveStockTake({
+          stockTakeId: req.stockTakeId,
+          approvedBy: req.actorId,
+        });
+        return {
+          stockTake: toStockTakeWire(approved.stockTake),
+          movementsPosted: approved.movementsPosted,
+        };
+      }
+
+      case "customers:listFull": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_customers", "customer", this.tenantId);
+        return this.customers.listCustomers(true, 100).map(toCustomerFullWire);
+      }
+
+      case "customers:create": {
+        const req = CreateCustomerRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_customers", "customer", "new");
+        return toCustomerFullWire(
+          this.customers.createCustomer(
+            {
+              name: req.name,
+              phone: req.phone ?? null,
+              address: req.address ?? null,
+              ...(req.customerGroup !== undefined ? { customerGroup: req.customerGroup } : {}),
+              creditLimitPaisa: bigintFromWire(req.creditLimitPaisa),
+            },
+            req.actorId,
+          ),
+        );
+      }
+
+      case "customers:update": {
+        const req = UpdateCustomerRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_customers", "customer", req.customerId);
+        return toCustomerFullWire(
+          this.customers.updateCustomer({
+            customerId: req.customerId,
+            ...(req.name !== undefined ? { name: req.name } : {}),
+            ...(req.phone !== undefined ? { phone: req.phone } : {}),
+            ...(req.address !== undefined ? { address: req.address } : {}),
+            ...(req.customerGroup !== undefined ? { customerGroup: req.customerGroup } : {}),
+            ...(req.creditLimitPaisa !== undefined
+              ? { creditLimitPaisa: bigintFromWire(req.creditLimitPaisa) }
+              : {}),
+            actorId: req.actorId,
+          }),
+        );
+      }
+
+      case "customers:deactivate": {
+        const req = CustomerIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_customers", "customer", req.customerId);
+        this.customers.deactivateCustomer(req.customerId, req.actorId);
+        return { ok: true };
+      }
+
+      case "customers:recordPayment": {
+        const req = RecordCustomerPaymentRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_customers", "customer", req.customerId);
+        const result = this.customers.recordCustomerPayment({
+          customerId: req.customerId,
+          amountPaisa: bigintFromWire(req.amountPaisa),
+          method: req.method,
+          reference: req.reference ?? null,
+          actorId: req.actorId,
+        });
+        let printed = false;
+        if (req.printReceipt) {
+          try {
+            const cfg = this.hardware.getPrinterConfig();
+            const doc: ReceiptDocument = {
+              docType: "customer_payment",
+              docId: result.ledgerId,
+              docNumber: `KHT-${result.reference}`,
+              language: cfg.language,
+              isReprint: false,
+              shopNameEn: cfg.shopNameEn,
+              shopNameUr: cfg.shopNameUr,
+              addressLine: cfg.addressLine,
+              phone: cfg.phone,
+              ntn: cfg.ntn,
+              strn: cfg.strn,
+              terminalCode: this.terminalCode,
+              businessDate: this.clock.todayBusinessDate(),
+              timestampIso: this.clock.nowUtcIso(),
+              cashierName: req.actorId,
+              customerName: result.customerName,
+              lines: [
+                {
+                  lineNo: 1,
+                  nameEn: "Khata Payment Received",
+                  nameUr: "کھاتہ ادائیگی وصول",
+                  receiptName: `Khata Pay (${result.method.toUpperCase()})`,
+                  unitName: "pcs",
+                  qtyMilli: 1_000n,
+                  unitPricePaisa: result.amountPaisa,
+                  discountPaisa: 0n,
+                  taxCode: "EXEMPT",
+                  taxPaisa: 0n,
+                  lineTotalPaisa: result.amountPaisa,
+                },
+              ],
+              subtotalPaisa: result.amountPaisa,
+              discountPaisa: 0n,
+              taxPaisa: 0n,
+              roundingPaisa: 0n,
+              totalPaisa: result.amountPaisa,
+              payments: [
+                {
+                  method: result.method,
+                  amountPaisa: result.amountPaisa,
+                  tenderedPaisa: result.amountPaisa,
+                  changePaisa: 0n,
+                  reference: result.reference,
+                },
+              ],
+              totalTenderedPaisa: result.amountPaisa,
+              totalChangePaisa: 0n,
+              fbr: { kind: "none" },
+              footerEn: `Prev: ${formatPkr(Money.fromPaisa(result.previousBalancePaisa))} | New Bal: ${formatPkr(Money.fromPaisa(result.newBalancePaisa))}`,
+              footerUr: cfg.footerUr,
+              barcodeValue: `KHT-${result.reference}`,
+            };
+            const job = this.printQueue.enqueueDocument(doc, { openDrawer: false, copies: 1 });
+            await this.printQueue.processJob(job.id);
+            printed = true;
+          } catch {
+            // Print failure never reverses a committed khata payment
+          }
+        }
+        return {
+          ledgerId: result.ledgerId,
+          customerId: result.customerId,
+          customerName: result.customerName,
+          amountPaisa: bigintToWire(result.amountPaisa),
+          previousBalancePaisa: bigintToWire(result.previousBalancePaisa),
+          newBalancePaisa: bigintToWire(result.newBalancePaisa),
+          method: result.method,
+          reference: result.reference,
+          paymentReceiptLines: result.paymentReceiptLines,
+          printed,
+        };
+      }
+
+      case "customers:getStatement": {
+        const req = CustomerIdRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_customers", "customer", req.customerId);
+        const stmt = this.customers.getCustomerStatement(req.customerId);
+        return {
+          customer: toCustomerFullWire(stmt.customer),
+          entries: stmt.entries.map((e) => ({
+            id: e.id,
+            entryDate: e.entryDate,
+            kind: e.kind,
+            debitPaisa: bigintToWire(e.debitPaisa),
+            creditPaisa: bigintToWire(e.creditPaisa),
+            runningBalancePaisa: bigintToWire(e.runningBalancePaisa),
+            sourceDocType: e.sourceDocType,
+            sourceDocId: e.sourceDocId,
+          })),
+          statementText: stmt.statementText,
+          pdfBase64: stmt.pdfBase64,
+        };
+      }
+
+      case "expenses:getDashboard": {
+        const req = DateRangeActorRequestSchema.parse(rawPayload);
+        const perms = new Set(this.auth.getUserPermissions(req.actorId));
+        if (!perms.has("record_expenses") && !perms.has("view_finance_reports")) {
+          this.auth.requirePermission(req.actorId, "record_expenses", "expense", this.tenantId);
+        }
+        const today = this.clock.todayBusinessDate();
+        const fromDate = req.fromDate?.trim() || today;
+        const toDate = req.toDate?.trim() || today;
+        const summary = this.expenses.getDayBookAndProfit(fromDate, toDate);
+        return {
+          fromDate,
+          toDate,
+          expenses: this.expenses.listExpenses(fromDate, toDate).map((e) => ({
+            id: e.id,
+            category: e.category,
+            amountPaisa: bigintToWire(e.amountPaisa),
+            method: e.method,
+            note: e.note,
+            businessDate: e.businessDate,
+            createdAt: e.createdAt,
+          })),
+          recurring: this.expenses.listRecurringExpenses().map((r) => ({
+            id: r.id,
+            category: r.category,
+            amountPaisa: bigintToWire(r.amountPaisa),
+            method: r.method,
+            cadence: r.cadence,
+            note: r.note,
+            lastPostedDate: r.lastPostedDate,
+          })),
+          dayBook: summary.entries.map((d) => ({
+            date: d.date,
+            kind: d.kind,
+            reference: d.reference,
+            cashInPaisa: bigintToWire(d.cashInPaisa),
+            cashOutPaisa: bigintToWire(d.cashOutPaisa),
+          })),
+          cashInPaisa: bigintToWire(summary.cashInPaisa),
+          cashOutPaisa: bigintToWire(summary.cashOutPaisa),
+          netCashFlowPaisa: bigintToWire(summary.netCashFlowPaisa),
+          netSalesPaisa: bigintToWire(summary.netSalesPaisa),
+          cogsPaisa: bigintToWire(summary.cogsPaisa),
+          grossProfitPaisa: bigintToWire(summary.grossProfitPaisa),
+          expensesPaisa: bigintToWire(summary.expensesPaisa),
+          netProfitPaisa: bigintToWire(summary.netProfitPaisa),
+        };
+      }
+
+      case "expenses:record": {
+        const req = RecordExpenseRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "record_expenses", "expense", "new");
+        const rec = this.expenses.recordExpense({
+          category: req.category,
+          amountPaisa: bigintFromWire(req.amountPaisa),
+          method: req.method,
+          note: req.note ?? null,
+          shiftId: req.shiftId ?? null,
+          businessDate: req.businessDate ?? null,
+          actorId: req.actorId,
+        });
+        return {
+          id: rec.id,
+          category: rec.category,
+          amountPaisa: bigintToWire(rec.amountPaisa),
+          method: rec.method,
+          note: rec.note,
+          businessDate: rec.businessDate,
+          createdAt: rec.createdAt,
+        };
+      }
+
+      case "expenses:createRecurring": {
+        const req = CreateRecurringExpenseRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "record_expenses", "recurring_expense", "new");
+        const rec = this.expenses.createRecurringExpense({
+          category: req.category,
+          amountPaisa: bigintFromWire(req.amountPaisa),
+          method: req.method,
+          cadence: req.cadence,
+          note: req.note ?? null,
+          actorId: req.actorId,
+        });
+        return {
+          id: rec.id,
+          category: rec.category,
+          amountPaisa: bigintToWire(rec.amountPaisa),
+          method: rec.method,
+          cadence: rec.cadence,
+          note: rec.note,
+          lastPostedDate: rec.lastPostedDate,
+        };
+      }
+
+      case "expenses:postRecurring": {
+        const req = PostRecurringExpenseRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(
+          req.actorId,
+          "record_expenses",
+          "recurring_expense",
+          req.recurringId,
+        );
+        const rec = this.expenses.postRecurringExpense(req.recurringId, req.actorId);
+        return {
+          id: rec.id,
+          category: rec.category,
+          amountPaisa: bigintToWire(rec.amountPaisa),
+          method: rec.method,
+          note: rec.note,
+          businessDate: rec.businessDate,
+          createdAt: rec.createdAt,
+        };
+      }
+
+      case "expenses:exportDayBook": {
+        const req = ExportDayBookRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "export_reports", "day_book", this.tenantId);
+        const today = this.clock.todayBusinessDate();
+        return this.expenses.exportAccountantWorkbook(
+          req.fromDate?.trim() || today,
+          req.toDate?.trim() || today,
+          req.format,
+        );
+      }
+
+      case "import:getDashboard": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(
+          req.actorId,
+          "bulk_import_items",
+          "import_batch",
+          this.tenantId,
+        );
+        return { batches: this.importer.listImportBatches(20) };
+      }
+
+      case "import:downloadTemplate": {
+        const req = ImportTemplateRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "bulk_import_items", "import_batch", "template");
+        return this.importer.generateTemplate(req.format);
+      }
+
+      case "import:preview": {
+        const req = ImportPayloadRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "bulk_import_items", "import_batch", req.filename);
+        const preview = this.importer.previewImport({
+          filename: req.filename,
+          format: req.format,
+          buffer: Buffer.from(req.contentBase64, "base64"),
+        });
+        return {
+          ...preview,
+          sampleValid: preview.sampleValid.map((s) => ({
+            ...s,
+            pricePaisa: bigintToWire(s.pricePaisa),
+          })),
+        };
+      }
+
+      case "import:apply": {
+        const req = ImportPayloadRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "bulk_import_items", "import_batch", req.filename);
+        return this.importer.applyImportBatch({
+          actorId: req.actorId,
+          filename: req.filename,
+          format: req.format,
+          buffer: Buffer.from(req.contentBase64, "base64"),
+        });
+      }
+
+      case "import:undo": {
+        const req = UndoImportRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "bulk_import_items", "import_batch", req.batchId);
+        return this.importer.undoImportBatch({
+          actorId: req.actorId,
+          batchId: req.batchId,
+        });
       }
 
       default:

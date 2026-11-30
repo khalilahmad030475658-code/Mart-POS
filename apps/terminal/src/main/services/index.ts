@@ -32,8 +32,41 @@ export {
 export {
   CustomerService,
   type CreateCustomerInput,
+  type CustomerLedgerEntry,
+  type CustomerPaymentResult,
   type CustomerSummary,
 } from "./customer-service.js";
+export {
+  ExpenseService,
+  type DayBookAndProfitSummary,
+  type DayBookEntry,
+  type ExpenseRecord,
+  type RecurringExpenseRecord,
+} from "./expense-service.js";
+export {
+  ItemImportService,
+  parseQtyStringToMilli,
+  parseRupeesStringToPaisa,
+  type ImportApplyResult,
+  type ImportBatchSummary,
+  type ImportPreviewResult,
+  type ImportRowError,
+} from "./item-import-service.js";
+export {
+  StockControlService,
+  type AdjustmentReasonCode,
+  type StockTakeLineRecord,
+  type StockTakeSummary,
+} from "./stock-control-service.js";
+export {
+  SupplierPurchasingService,
+  type BarcodeLabelItem,
+  type GoodsReceiptLineInput,
+  type GoodsReceiptResult,
+  type PurchaseOrderSummary,
+  type SupplierLedgerEntry,
+  type SupplierSummary,
+} from "./supplier-purchasing-service.js";
 export {
   FINALIZE_FAULT_STEPS,
   SalesService,
