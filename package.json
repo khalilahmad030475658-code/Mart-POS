@@ -15,7 +15,9 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:secrets": "node tools/check-staged-secrets.mjs --all"
+    "check:secrets": "node tools/check-staged-secrets.mjs --all",
+    "check:contrast": "vitest run packages/ui/src/contrast.test.ts",
+    "build:ui": "pnpm --filter @mart-pos/ui build"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

@@ -1,0 +1,93 @@
+/* Mart POS Design System Tokens (Blueprint 7.3 & 7.4) */
+/* Zero external CDN fonts, zero gradients, zero glass effects, strict 4px spacing grid. */
+
+:root,
+[data-theme="light"] {
+  --bg-page: #f6f5f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efede7;
+  --border-default: #dad6cc;
+  --text-primary: #1b1f23;
+  --text-muted: #5b6470;
+  --brand-default: #0b6b5d;
+  --brand-strong: #095447;
+  --brand-on-brand: #ffffff;
+  --status-success: #1e7f3e;
+  --status-warning: #b45309;
+  --status-danger: #b42318;
+  --status-on-danger: #ffffff;
+  --status-info: #1d5fa8;
+
+  /* 4px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Shape & borders (Blueprint 7.4) */
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --border-width: 1px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Typography (locally bundled fonts with safe offline system fallbacks) */
+  --font-sans: "IBM Plex Sans", "Noto Naskh Arabic", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --line-height-ui: 1.45;
+  --line-height-urdu: 1.75;
+
+  /* Density heights */
+  --control-height: 36px;
+  --table-row-height: 36px;
+
+  /* Floating layers only (never on static panels) */
+  --shadow-floating: 0 8px 24px rgb(0 0 0 / 0.16);
+  --transition-subtle: 120ms ease-out;
+}
+
+[data-theme="dark"] {
+  --bg-page: #121413;
+  --bg-surface: #1a1d1c;
+  --bg-subtle: #232826;
+  --border-default: #343a37;
+  --text-primary: #eceae4;
+  --text-muted: #a2a9a6;
+  --brand-default: #3fb6a2;
+  --brand-strong: #5cc9b6;
+  --brand-on-brand: #121413;
+  --status-success: #4cc26f;
+  --status-warning: #e7a04a;
+  --status-danger: #f0746a;
+  --status-on-danger: #121413;
+  --status-info: #6fa8e8;
+  --shadow-floating: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+
+[data-density="compact"] {
+  --control-height: 32px;
+  --table-row-height: 32px;
+}
+
+[data-density="comfortable"] {
+  --control-height: 36px;
+  --table-row-height: 36px;
+}
+
+[data-density="touch"] {
+  --control-height: 44px;
+  --table-row-height: 44px;
+}
+
+[dir="rtl"] {
+  line-height: var(--line-height-urdu);
+}

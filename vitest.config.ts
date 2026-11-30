@@ -8,7 +8,9 @@ export default defineConfig({
     include: [
       "tools/**/*.test.ts",
       "packages/**/*.test.ts",
+      "packages/**/*.test.tsx",
       "apps/**/*.test.ts",
+      "apps/**/*.test.tsx",
       "services/**/*.test.ts",
     ],
     exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**"],

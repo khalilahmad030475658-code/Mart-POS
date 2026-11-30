@@ -1,0 +1,358 @@
+/* Mart POS Base Components Stylesheet (Blueprint 7.2-7.9) */
+/* Logical CSS properties only; tabular right-aligned numerals; zero gradients or glass effects. */
+
+.mp-root {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--line-height-ui);
+}
+
+.mp-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Button --- */
+.mp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding-block: 0;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-subtle),
+    border-color var(--transition-subtle);
+}
+
+.mp-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.mp-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.mp-btn[data-variant="primary"] {
+  background-color: var(--brand-default);
+  border-color: var(--brand-default);
+  color: var(--brand-on-brand);
+}
+
+.mp-btn[data-variant="primary"]:hover:not(:disabled) {
+  background-color: var(--brand-strong);
+  border-color: var(--brand-strong);
+}
+
+.mp-btn[data-variant="secondary"] {
+  background-color: var(--bg-surface);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.mp-btn[data-variant="secondary"]:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+}
+
+.mp-btn[data-variant="destructive"] {
+  background-color: var(--status-danger);
+  border-color: var(--status-danger);
+  color: var(--status-on-danger);
+}
+
+.mp-btn-shortcut {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  padding-block: 1px;
+  padding-inline: var(--space-1);
+  border-radius: 4px;
+  border: var(--border-width) solid currentColor;
+  opacity: 0.82;
+}
+
+/* --- Input --- */
+.mp-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.mp-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: start;
+}
+
+.mp-input {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-block: 0;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  box-sizing: border-box;
+}
+
+.mp-input[data-numeric="true"] {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.mp-input[data-invalid="true"] {
+  border-color: var(--status-danger);
+}
+
+.mp-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.mp-hint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: start;
+}
+
+.mp-error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--status-danger);
+  text-align: start;
+}
+
+/* --- Table --- */
+.mp-table-wrap {
+  background-color: var(--bg-surface);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-panel);
+  overflow: auto;
+}
+
+.mp-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.mp-table th {
+  position: sticky;
+  inset-block-start: 0;
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: start;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+.mp-table th[data-numeric="true"],
+.mp-table td[data-numeric="true"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.mp-table td {
+  block-size: var(--table-row-height);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-3);
+  border-block-end: var(--border-width) solid var(--border-default);
+  text-align: start;
+}
+
+.mp-table tbody tr:hover {
+  background-color: var(--bg-subtle);
+}
+
+.mp-table tbody tr[data-selected="true"] {
+  background-color: var(--bg-subtle);
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: -2px;
+}
+
+.mp-table tbody tr:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: -2px;
+}
+
+.mp-table tfoot td {
+  position: sticky;
+  inset-block-end: 0;
+  background-color: var(--bg-subtle);
+  font-weight: 600;
+  border-block-start: var(--border-width) solid var(--border-default);
+  border-block-end: none;
+}
+
+.mp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-6);
+  padding-inline: var(--space-4);
+  color: var(--text-muted);
+}
+
+/* --- Dialog --- */
+.mp-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: rgb(0 0 0 / 0.45);
+  z-index: 50;
+}
+
+.mp-dialog {
+  inline-size: min(440px, 100%);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-floating);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.mp-dialog-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-align: start;
+}
+
+.mp-dialog-desc {
+  margin: 0;
+  color: var(--text-muted);
+  text-align: start;
+}
+
+.mp-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* --- StatusPill --- */
+.mp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mp-pill[data-tone="success"] {
+  color: var(--status-success);
+  border-color: var(--status-success);
+}
+
+.mp-pill[data-tone="warning"] {
+  color: var(--status-warning);
+  border-color: var(--status-warning);
+}
+
+.mp-pill[data-tone="danger"] {
+  color: var(--status-danger);
+  border-color: var(--status-danger);
+}
+
+.mp-pill[data-tone="info"] {
+  color: var(--status-info);
+  border-color: var(--status-info);
+}
+
+/* --- Banner --- */
+.mp-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  background-color: var(--bg-surface);
+  border: var(--border-width) solid var(--border-default);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-panel);
+}
+
+.mp-banner[data-tone="info"] {
+  border-inline-start-color: var(--status-info);
+}
+
+.mp-banner[data-tone="success"] {
+  border-inline-start-color: var(--status-success);
+}
+
+.mp-banner[data-tone="warning"] {
+  border-inline-start-color: var(--status-warning);
+}
+
+.mp-banner[data-tone="danger"] {
+  border-inline-start-color: var(--status-danger);
+}
+
+.mp-banner-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.mp-banner-icon[data-tone="info"] {
+  color: var(--status-info);
+}
+.mp-banner-icon[data-tone="success"] {
+  color: var(--status-success);
+}
+.mp-banner-icon[data-tone="warning"] {
+  color: var(--status-warning);
+}
+.mp-banner-icon[data-tone="danger"] {
+  color: var(--status-danger);
+}
+
+.mp-banner-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: start;
+}
+
+.mp-banner-body {
+  margin: 0;
+  color: var(--text-muted);
+  text-align: start;
+}

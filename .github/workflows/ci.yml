@@ -44,8 +44,14 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Test
+      - name: Test (unit, property, component, contrast)
         run: pnpm test
+
+      - name: Verify WCAG AA contrast in both themes
+        run: pnpm check:contrast
+
+      - name: Build UI design-system demo
+        run: pnpm build:ui
 
   secret-scan:
     name: Secret Scanning (Gitleaks)
