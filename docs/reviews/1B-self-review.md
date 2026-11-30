@@ -1,0 +1,36 @@
+# Phase 1B Self-Review — UI, Urdu/RTL & Checkout Handoff
+
+> **Playbook Gate:** Phase `1B` is complete and audited against `.agents/skills/ui-design-check/SKILL.md` and `.agents/skills/urdu-rtl-check/SKILL.md`.  
+> **Recommended Independent Check:** Have a second reviewer inspect `1b-checkout-en.png`, `1b-checkout-ur.png`, and the highest-risk files below with `ui-design-check` and `urdu-rtl-check`, and have a native Urdu speaker review `packages/i18n/src/catalog-ur.ts` (`needs-review` strings) before pilot launch.
+
+---
+
+## 1. Highest-Risk Files for Independent Review
+
+|     Priority     | File                                                                                                   | Why It Matters                                                                                                                                              |
+| :--------------: | :----------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1 (Critical)** | `apps/terminal/src/renderer/CheckoutScreen.tsx` & `apps/terminal/src/renderer/store/checkout-store.ts` | Keyboard-only routing (`F1–F12`, `Alt+L`, `Alt+A`, `Alt+R`, `3*`, `+`/`-`/`Delete`), FIFO scan queue, coalesced draft autosave, mid-bill EN/UR switch.      |
+| **2 (Critical)** | `apps/terminal/src/renderer/components/PaymentDialog.tsx` & `DiscountDialog.tsx`                       | Split tenders (`Cash`/`Card`/`Wallet`/`Credit`), double-press finalize guard, credit limit override, cashier discount cap + manager PIN approval.           |
+|   **3 (High)**   | `apps/terminal/src/main/services/checkout-controller.ts` & `apps/terminal/src/shared/ipc.ts`           | Zod-validated string-bigint IPC boundary, scale-printed barcode resolution (`20`/`21`), draft/hold recovery, quick-add `needs_review = 1`.                  |
+|   **4 (High)**   | `apps/terminal/src/renderer/styles/checkout.css` & `packages/ui/src/components/Dialog.tsx`             | Logical CSS RTL mirroring, native `<dialog>` `showModal()` + scroll containment, zero checkout animation, `table-layout: fixed` + containment on 200+ rows. |
+|  **5 (Medium)**  | `packages/i18n/src/catalog-en.ts`, `packages/i18n/src/catalog-ur.ts`, `packages/i18n/src/index.ts`     | ICU message catalogs, 100% `needs-review` Urdu tagging, Appendix E glossary alignment, pure-math `Asia/Karachi` shift time & `DD/MM/YYYY` dates.            |
+|  **6 (Medium)**  | `packages/db/migrations/sqlite/0002_checkout_draft_meta.sql` & `catalog-service.ts`                    | Forward-only draft/hold metadata columns + `idx_sales_terminal_number`, `MATERIALIZED` + `CROSS JOIN` 50,000-item FTS5 search optimization.                 |
+
+---
+
+## 2. Self-Audit Findings (`ui-design-check` & `urdu-rtl-check`)
+
+| Finding                                                                                                                                                                               | File:Line                                                                                                             | Severity | Fix                                                                                                                                                   |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default prefilled audit reason strings (`"Customer discount"`, `"New item at counter"`, `"Make change"`) are English strings rather than structured reason-code pickers.              | `apps/terminal/src/renderer/components/DiscountDialog.tsx:48`, `QuickAddItemDialog.tsx:36`, `CheckoutDialogs.tsx:790` | `LOW`    | Replace free-text English defaults with localized structured reason-code dropdowns (`audit_reason_codes`) when back-office settings ship in Phase 2A. |
+| `PaymentDialog.tsx` split-tender summary rows render `sp.method.toUpperCase()` (`CASH`, `CARD`) rather than localized method labels (`payment.methodCash`, etc.).                     | `apps/terminal/src/renderer/components/PaymentDialog.tsx:411`                                                         | `LOW`    | Map each `TenderMethod` key to its `t("payment.method*")` label when refining split-tender receipts in Phase 1C.                                      |
+| Quick-add and manager forms use React inline `style={{ ... }}` objects in a few layout wrappers (allowed by CSSOM in Chromium under `style-src 'self'`, but CSS classes are cleaner). | `apps/terminal/src/renderer/CheckoutScreen.tsx:644`, `CheckoutDialogs.tsx:98,210,395`                                 | `INFO`   | Move remaining inline layout styles to utility classes in `checkout.css` during Phase 1C/2A cleanup.                                                  |
+| All 178 Urdu strings in `catalog-ur.ts` are machine-drafted and explicitly marked `status: "needs-review"`.                                                                           | `packages/i18n/src/catalog-ur.ts:13-256`                                                                              | `INFO`   | Require native Urdu speaker review against Blueprint Appendix E and flip verified entries to `status: "reviewed"` prior to pilot release.             |
+| Urdu thermal receipt rasterization (`urdu-rtl-check`) is not yet implemented because real thermal printing is scoped to Phase `1C` (`GO 1C`).                                         | `apps/terminal/src/renderer/CheckoutScreen.tsx:418-422`                                                               | `INFO`   | Implement 80 mm ESC/POS + Urdu bitmap/raster receipt renderer and print job queue in Phase `1C` once owner provides thermal printer & scanner models. |
+
+---
+
+## 3. Verified Passing Checklist Summary
+
+- **`ui-design-check`:** Only `packages/ui` tokens/components used; zero gradients, emoji, decorative art, or glass effects; strict 4 px grid; tabular right-aligned numerals; 2 px visible focus rings; inline keyboard shortcuts; WCAG AA light/dark contrast (`pnpm check:contrast`); zero horizontal overflow at `1366x768` (EN & UR); calm actionable error copy (zero `!`, zero `Oops`); zero transitions/animations inside `.chk-shell`; single-sentence + single-action empty states.
+- **`urdu-rtl-check`:** Pure logical CSS (`inline-start`/`inline-end`, `block-start`/`block-end`); layout mirrors cleanly in RTL (`1b-checkout-ur.png`); numbers, prices, barcodes, and shortcuts remain LTR (`<bdi dir="ltr">` / `dir="ltr"`); all UI copy via ICU `packages/i18n` catalogs; all Urdu entries tagged `needs-review`; English & Urdu FTS5 search verified on 50,000 items; local offline bundled fonts (`IBM Plex Sans`, `IBM Plex Mono`, `Noto Naskh Arabic`) with zero CDN/external requests; Urdu line-height `1.75`; configurable PKR international vs. lakh/crore grouping and Latin vs. Arabic-Indic digits.

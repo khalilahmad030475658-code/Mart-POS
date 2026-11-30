@@ -1,9 +1,11 @@
 /**
- * Dialog — Blueprint 7.7 component rules:
- * - Rare interruptions only; title states the decision.
- * - Cancel on inline-start, primary/destructive action on inline-end; Escape closes cleanly.
+ * Dialog — Blueprint 7.7 & modern-web-guidance native <dialog> rules:
+ * - Uses native <dialog> opened via showModal() for browser top-layer, inert background,
+ *   focus containment, and Escape handling (with jsdom fallback for unit tests).
+ * - Omits redundant role="dialog" / aria-modal; uses <h1> for the modal's main heading.
+ * - Cancel on inline-start (autofocused when destructive), primary/destructive on inline-end.
  */
-import { useEffect, useId, type JSX, type ReactNode } from "react";
+import { useEffect, useId, useRef, type JSX, type ReactNode } from "react";
 import { Button } from "./Button.js";
 
 export interface DialogProps {
@@ -12,10 +14,14 @@ export interface DialogProps {
   readonly description?: string;
   readonly children?: ReactNode;
   readonly cancelLabel?: string;
-  readonly confirmLabel: string;
+  readonly confirmLabel?: string;
+  readonly confirmShortcut?: string;
+  readonly confirmDisabled?: boolean;
   readonly destructive?: boolean;
+  readonly hideFooter?: boolean;
+  readonly wide?: boolean;
   readonly onClose: () => void;
-  readonly onConfirm: () => void;
+  readonly onConfirm?: () => void;
 }
 
 export function Dialog({
@@ -25,61 +31,105 @@ export function Dialog({
   children,
   cancelLabel = "Cancel",
   confirmLabel,
+  confirmShortcut,
+  confirmDisabled = false,
   destructive = false,
+  hideFooter = false,
+  wide = false,
   onClose,
   onConfirm,
 }: DialogProps): JSX.Element | null {
   const titleId = useId();
   const descId = useId();
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    const el = dialogRef.current;
+    if (!open || !el) return;
+
     const previouslyFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    function onKeyDown(event: KeyboardEvent): void {
+    if (typeof el.showModal === "function") {
+      if (!el.open) {
+        el.showModal();
+      }
+    } else {
+      el.setAttribute("open", "");
+    }
+
+    function handleCancel(event: Event): void {
+      event.preventDefault();
+      onCloseRef.current();
+    }
+
+    function handleFallbackEscape(event: KeyboardEvent): void {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     }
-    window.addEventListener("keydown", onKeyDown);
+
+    el.addEventListener("cancel", handleCancel);
+    // jsdom lacks native showModal Escape -> cancel dispatch, so bind Escape only when showModal is absent
+    const useFallbackEscape = typeof el.showModal !== "function";
+    if (useFallbackEscape) {
+      window.addEventListener("keydown", handleFallbackEscape);
+    }
+
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      previouslyFocused?.focus();
+      el.removeEventListener("cancel", handleCancel);
+      if (useFallbackEscape) {
+        window.removeEventListener("keydown", handleFallbackEscape);
+      }
+      if (typeof el.close === "function" && el.open) {
+        el.close();
+      } else {
+        el.removeAttribute("open");
+      }
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus();
+      }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="mp-dialog-backdrop" onClick={onClose}>
-      <div
-        className="mp-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descId : undefined}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id={titleId} className="mp-dialog-title">
-          {title}
-        </h2>
-        {description ? (
-          <p id={descId} className="mp-dialog-desc">
-            {description}
-          </p>
-        ) : null}
-        {children}
+    <dialog
+      ref={dialogRef}
+      className={wide ? "mp-dialog mp-dialog-wide" : "mp-dialog"}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descId : undefined}
+    >
+      <h1 id={titleId} className="mp-dialog-title">
+        {title}
+      </h1>
+      {description ? (
+        <p id={descId} className="mp-dialog-desc">
+          {description}
+        </p>
+      ) : null}
+      {children}
+      {!hideFooter ? (
         <div className="mp-dialog-actions">
-          <Button variant="secondary" shortcut="Esc" onClick={onClose}>
+          <Button variant="secondary" shortcut="Esc" autoFocus={destructive} onClick={onClose}>
             {cancelLabel}
           </Button>
-          <Button variant={destructive ? "destructive" : "primary"} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
+          {confirmLabel && onConfirm ? (
+            <Button
+              variant={destructive ? "destructive" : "primary"}
+              {...(confirmShortcut ? { shortcut: confirmShortcut } : {})}
+              disabled={confirmDisabled}
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </Button>
+          ) : null}
         </div>
-      </div>
-    </div>
+      ) : null}
+    </dialog>
   );
 }

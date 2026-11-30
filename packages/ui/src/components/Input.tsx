@@ -3,7 +3,7 @@
  * - Label above, hint below; error replaces hint in status.danger with icon + text.
  * - Select-all on focus for numeric fields; optional dir="ltr" for codes/barcodes/numbers.
  */
-import type { FocusEvent, InputHTMLAttributes, JSX } from "react";
+import type { FocusEvent, InputHTMLAttributes, JSX, Ref } from "react";
 import { IconXCircle } from "../icons.js";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -13,6 +13,7 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly error?: string;
   readonly numeric?: boolean;
   readonly ltr?: boolean;
+  readonly inputRef?: Ref<HTMLInputElement>;
 }
 
 export function Input({
@@ -22,6 +23,7 @@ export function Input({
   error,
   numeric = false,
   ltr = false,
+  inputRef,
   className,
   onFocus,
   dir,
@@ -44,6 +46,7 @@ export function Input({
         {label}
       </label>
       <input
+        ref={inputRef}
         id={id}
         className={classes}
         data-numeric={numeric ? "true" : undefined}

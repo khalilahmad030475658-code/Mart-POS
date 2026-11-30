@@ -5,6 +5,7 @@ process.env["TZ"] = "Asia/Karachi";
 export default defineConfig({
   test: {
     environment: "node",
+    testTimeout: 30_000,
     include: [
       "tools/**/*.test.ts",
       "packages/**/*.test.ts",

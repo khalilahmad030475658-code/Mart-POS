@@ -1,5 +1,6 @@
 import { StrictMode, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
+import "../src/fonts.css";
 import "../src/tokens.css";
 import "../src/components.css";
 import "./demo.css";

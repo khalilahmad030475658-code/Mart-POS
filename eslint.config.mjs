@@ -12,6 +12,8 @@ export default tseslint.config(
       "**/.next/**",
       "**/.turbo/**",
       "**/coverage/**",
+      "**/playwright-report/**",
+      "**/test-results/**",
       ".agents/**",
     ],
   },
@@ -34,11 +36,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ["tools/**/*.mjs"],
+    files: ["tools/**/*.mjs", "apps/**/*.mjs"],
     languageOptions: {
       globals: {
         console: "readonly",
         process: "readonly",
+        setInterval: "readonly",
       },
     },
   },

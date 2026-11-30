@@ -17,7 +17,9 @@
     "format:check": "prettier --check .",
     "check:secrets": "node tools/check-staged-secrets.mjs --all",
     "check:contrast": "vitest run packages/ui/src/contrast.test.ts",
-    "build:ui": "pnpm --filter @mart-pos/ui build"
+    "build:ui": "pnpm --filter @mart-pos/ui build",
+    "build:terminal": "pnpm --filter @mart-pos/terminal build",
+    "test:e2e": "pnpm --filter @mart-pos/terminal test:e2e"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [

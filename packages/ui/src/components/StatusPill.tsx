@@ -1,7 +1,8 @@
 /**
- * StatusPill — Blueprint 7.7 component rules:
+ * StatusPill — Blueprint 7.5 & 7.7 component rules:
  * - Fixed vocabulary: Online, Offline, Syncing, Pending, Confirmed, Failed, Locked.
  * - Always renders icon + text + semantic token (never color alone).
+ * - Renders as a native <button> when interactive (onClick provided).
  */
 import type { JSX } from "react";
 import {
@@ -19,6 +20,8 @@ export type StatusVocabulary =
 export interface StatusPillProps {
   readonly status: StatusVocabulary;
   readonly label?: string;
+  readonly onClick?: () => void;
+  readonly ariaLabel?: string;
 }
 
 const STATUS_META: Readonly<
@@ -36,8 +39,23 @@ const STATUS_META: Readonly<
   Locked: { tone: "danger", icon: () => <IconLock size={16} /> },
 };
 
-export function StatusPill({ status, label }: StatusPillProps): JSX.Element {
+export function StatusPill({ status, label, onClick, ariaLabel }: StatusPillProps): JSX.Element {
   const meta = STATUS_META[status];
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className="mp-pill mp-pill-interactive"
+        data-status={status}
+        data-tone={meta.tone}
+        aria-label={ariaLabel}
+        onClick={onClick}
+      >
+        {meta.icon()}
+        <span>{label ?? status}</span>
+      </button>
+    );
+  }
   return (
     <span className="mp-pill" data-status={status} data-tone={meta.tone}>
       {meta.icon()}

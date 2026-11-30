@@ -6,7 +6,29 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@mart-pos/db": "workspace:*",
+    "@mart-pos/domain": "workspace:*",
+    "@mart-pos/i18n": "workspace:*",
+    "@mart-pos/schemas": "workspace:*",
+    "@mart-pos/ui": "workspace:*",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@mart-pos/testing": "workspace:*",
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "vite": "8.3.8"
   }
 }

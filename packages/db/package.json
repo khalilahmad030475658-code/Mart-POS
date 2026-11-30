@@ -7,6 +7,13 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mart-pos/domain": "workspace:*",
+    "kysely": "0.28.20"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6"
   }
 }

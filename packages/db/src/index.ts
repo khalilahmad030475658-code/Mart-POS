@@ -1,2 +1,19 @@
-// Empty Phase 0A workspace skeleton (Blueprint 4.3). Product code starts in later phases.
-export {};
+/**
+ * @mart-pos/db — Local SQLite engine, forward-only migrations, UUIDv7, and hash chain.
+ */
+export { openLocalDatabase, toBigIntValue, type LocalDatabaseConnection } from "./connection.js";
+export {
+  canonicalJson,
+  computeDocumentHash,
+  GENESIS_HASH,
+  verifyHashChain,
+  type HashChainEntry,
+  type HashChainVerification,
+} from "./hash-chain.js";
+export {
+  runMigrations,
+  type MigrationDefinition,
+  type RunMigrationsOptions,
+  type RunMigrationsResult,
+} from "./migrator.js";
+export { generateUuidV7 } from "./uuidv7.js";

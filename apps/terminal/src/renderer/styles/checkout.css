@@ -1,0 +1,740 @@
+/* Mart POS Checkout Screen Stylesheet (Blueprint 7.2-7.9)
+ * Invariants:
+ * - Uses ONLY @mart-pos/ui design tokens (zero invented colors, zero gradients, zero glass effects).
+ * - Logical CSS properties ONLY (automatic RTL mirroring for Urdu).
+ * - 4px spacing grid; 6px controls / 8px panels; 1px borders; zero animation in checkout path.
+ * - Layout containment on bill list for <80ms p95 scan-to-line on 200-line bills & throttled CPU.
+ */
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  block-size: 100%;
+  inline-size: 100%;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--line-height-ui);
+}
+
+[dir="rtl"] body,
+[dir="rtl"] #root {
+  line-height: var(--line-height-urdu);
+}
+
+.chk-shell {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  block-size: 100vh;
+  inline-size: 100%;
+  overflow: hidden;
+  background-color: var(--bg-page);
+}
+
+/* Blueprint 7.4: zero animation or transitions in the checkout path */
+.chk-shell * {
+  transition: none;
+  animation: none;
+}
+
+/* --- Top Bar (Blueprint 7.5) --- */
+.chk-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  background-color: var(--bg-surface);
+  border-block-start: 3px solid var(--brand-default);
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+.chk-topbar-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.chk-shop-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.chk-sep {
+  color: var(--border-default);
+  user-select: none;
+}
+
+.chk-meta-item {
+  font-size: var(--text-base);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.chk-topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.chk-recovery-strip {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  background-color: var(--bg-page);
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+.chk-recovery-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+/* --- Main Two-Column Checkout Grid (mirrors automatically in RTL) --- */
+.chk-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(380px, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.chk-pane {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  background-color: var(--bg-surface);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-panel);
+  padding: var(--space-3);
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+/* --- Left / Inline-Start Pane: Scan + Quick Tabs + Search Overlay --- */
+.chk-scan-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chk-scan-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chk-scan-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  border: 2px solid var(--brand-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  box-sizing: border-box;
+}
+
+.chk-scan-input[data-error-flash="true"] {
+  border-color: var(--status-danger);
+  background-color: var(--bg-subtle);
+}
+
+.chk-scan-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.chk-multiplier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 44px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  background-color: var(--brand-default);
+  color: var(--brand-on-brand);
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chk-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-default);
+  padding-block-end: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.chk-tab {
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chk-tab[aria-selected="true"] {
+  background-color: var(--brand-default);
+  border-color: var(--brand-default);
+  color: var(--brand-on-brand);
+}
+
+.chk-tab:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.chk-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chk-cat-chip {
+  min-block-size: 32px;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.chk-cat-chip[aria-pressed="true"] {
+  border-color: var(--brand-default);
+  color: var(--brand-default);
+  background-color: var(--bg-surface);
+  font-weight: 600;
+}
+
+.chk-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  overflow-y: auto;
+  align-content: start;
+  min-block-size: 0;
+  flex: 1 1 auto;
+  contain: layout style paint;
+}
+
+.chk-item-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-block-size: 80px;
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+
+.chk-item-tile:hover {
+  background-color: var(--bg-subtle);
+  border-color: var(--brand-default);
+}
+
+.chk-item-tile:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.chk-tile-name {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chk-tile-price {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Search results overlay in left pane */
+.chk-search-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+.chk-search-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.chk-search-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-control);
+  flex: 1 1 auto;
+  contain: layout style paint;
+}
+
+.chk-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border-block-end: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  cursor: pointer;
+}
+
+.chk-search-row[data-active="true"] {
+  background-color: var(--bg-subtle);
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: -2px;
+}
+
+.chk-search-name {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.chk-search-sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.chk-search-price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* --- Right / Inline-End Pane: The Bill (Blueprint 7.5) --- */
+.chk-bill-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+.chk-bill-id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.chk-held-badge {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding-block: 2px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--status-warning);
+  color: var(--status-warning);
+  background-color: var(--bg-surface);
+}
+
+.chk-customer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 32px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.chk-customer-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.chk-bill-lines-wrap {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-control);
+  contain: layout style paint;
+}
+
+.chk-bill-table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-base);
+}
+
+.chk-bill-row td:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chk-bill-table th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: start;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+.chk-bill-table th[data-numeric="true"],
+.chk-bill-table td[data-numeric="true"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chk-bill-row td {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-default);
+  vertical-align: middle;
+}
+
+.chk-bill-row td:first-child {
+  border-inline-start: 3px solid transparent;
+}
+
+.chk-bill-row[data-selected="true"] {
+  background-color: var(--bg-subtle);
+}
+
+.chk-bill-row[data-selected="true"] td:first-child {
+  border-inline-start-color: var(--brand-default);
+}
+
+/* Defer off-screen rows in 200-line bills (modern-web-guidance/defer-rendering-heavy-content) */
+.chk-bill-row-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 44px;
+}
+
+.chk-line-badges {
+  display: flex;
+  gap: var(--space-1);
+  margin-block-start: 2px;
+}
+
+.chk-line-badge {
+  font-size: var(--text-xs);
+  color: var(--status-warning);
+}
+
+/* Post-payment Change Due panel (Blueprint 7.5) */
+.chk-change-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  border: 2px solid var(--status-success);
+  background-color: var(--bg-subtle);
+}
+
+.chk-change-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--status-success);
+}
+
+.chk-change-value {
+  font-size: 44px;
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* Totals block & Pay button */
+.chk-totals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--border-width) solid var(--border-default);
+}
+
+.chk-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-base);
+  color: var(--text-muted);
+}
+
+.chk-total-row-val {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.chk-grand-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.chk-grand-label {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.chk-grand-amount {
+  font-size: clamp(36px, 3.2vw, 48px);
+  line-height: 1.1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.chk-pay-btn {
+  inline-size: 100%;
+  min-block-size: 48px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+/* --- Bottom Function-Key Bar (Blueprint 7.5 & 7.6) --- */
+.chk-fkey-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  background-color: var(--bg-surface);
+  border-block-start: var(--border-width) solid var(--border-default);
+}
+
+.chk-fkey-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chk-fkey-btn:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+}
+
+.chk-fkey-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chk-fkey-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--brand-default);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.chk-fkey-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* --- Dialog Helpers --- */
+.chk-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chk-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.chk-method-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chk-summary-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-subtle);
+  border: var(--border-width) solid var(--border-default);
+}
+
+.chk-summary-big {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chk-select {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+}
+
+.chk-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  cursor: pointer;
+}
+
+.chk-split-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chk-split-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-subtle);
+}
+
+.chk-shortcut-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.chk-shortcut-table td {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  border-block-end: var(--border-width) solid var(--border-default);
+}
+
+/* Toast (bottom inline-start, Blueprint 7.7) */
+.chk-toast {
+  position: fixed;
+  inset-block-end: 64px;
+  inset-inline-start: var(--space-4);
+  z-index: 40;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-control);
+  border: var(--border-width) solid var(--border-default);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-floating);
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1120px) {
+  .chk-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
+  }
+  .chk-quick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

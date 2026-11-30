@@ -7,6 +7,10 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mart-pos/domain": "workspace:*",
+    "intl-messageformat": "12.1.5"
   }
 }

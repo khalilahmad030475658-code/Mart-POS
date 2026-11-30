@@ -12,7 +12,7 @@ export type BannerTone = "info" | "success" | "warning" | "danger";
 export interface BannerProps {
   readonly tone: BannerTone;
   readonly title: string;
-  readonly actionText: string;
+  readonly actionText?: string;
   readonly details?: string;
   readonly copyLabel?: string;
   readonly onCopyDetails?: (details: string) => void;
@@ -42,7 +42,7 @@ export function Banner({
         </span>
         <div>
           <p className="mp-banner-title">{title}</p>
-          <p className="mp-banner-body">{actionText}</p>
+          {actionText ? <p className="mp-banner-body">{actionText}</p> : null}
         </div>
       </div>
       {details && onCopyDetails ? (

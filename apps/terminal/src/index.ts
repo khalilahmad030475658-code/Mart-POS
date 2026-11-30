@@ -1,2 +1,8 @@
-// Empty Phase 0A workspace skeleton (Blueprint 4.3). Product code starts in later phases.
-export {};
+/**
+ * @mart-pos/terminal — Electron main-process services, hardened IPC bridge, and Checkout UI.
+ */
+export * from "./main/electron-main.js";
+export * from "./main/local-bridge-server.js";
+export * from "./main/services/index.js";
+export * from "./preload/index.js";
+export * from "./shared/ipc.js";
