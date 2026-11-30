@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "services/*"
+  - "packages/*"
+
+# Supply-chain cooldown: 14 days (20,160 minutes) per AGENTS.md & Blueprint 3.7
+minimumReleaseAge: 20160

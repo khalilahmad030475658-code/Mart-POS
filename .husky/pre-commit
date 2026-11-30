@@ -1,0 +1,2 @@
+node tools/check-staged-secrets.mjs
+pnpm exec lint-staged

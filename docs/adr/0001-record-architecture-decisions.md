@@ -15,6 +15,7 @@ Accounting invariants, offline power-cut durability, hash-chain integrity, Postg
 We will record every architecturally significant decision as a numbered Markdown document in `docs/adr/NNNN-short-kebab-title.md` (Context, Decision, Consequences) alongside the Implementation Plan artifacts required by `GEMINI.md` and `AGENTS.md`.
 
 Decisions requiring an ADR include:
+
 - Monorepo layout, dependency pinning, and static guardrail choices (Phase 0A).
 - `Money` (integer paisa), `Quantity` (milli-units), `Clock` service, tax rounding, and largest-remainder discount semantics (Phase 0B).
 - SQLite WAL + encryption, `synchronous=FULL` `finalize-bill` transaction, `stock_movements`/`stock_levels` projection, gap-free `{terminal}-{yymm}-{seq}` numbering, and hash chain canonicalization (Phase 1A).

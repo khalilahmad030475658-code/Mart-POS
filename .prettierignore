@@ -1,0 +1,13 @@
+node_modules/
+pnpm-lock.yaml
+dist/
+build/
+out/
+.next/
+.turbo/
+coverage/
+docs/BLUEPRINT.pdf
+docs/Antigravity_Master_Playbook.pdf
+AGENTS.md
+GEMINI.md
+.agents/
