@@ -99,7 +99,7 @@ export async function startLocalBridgeServer(
         if (body.channel === "checkout:finalizeBill" && finalizeDelayMs > 0) {
           await new Promise((r) => setTimeout(r, finalizeDelayMs));
         }
-        const data = controller.handleWireChannel(body.channel, body.payload);
+        const data = await controller.handleWireChannel(body.channel, body.payload);
         sendJson(res, 200, { ok: true, data });
       } catch (err) {
         if (err instanceof DomainError) {

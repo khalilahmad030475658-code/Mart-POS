@@ -3,11 +3,15 @@ import { formatShiftTime, type LocaleCode, type Translator } from "@mart-pos/i18
 import { Button, StatusPill, type ThemeName } from "@mart-pos/ui";
 import type { TerminalBootstrapWire } from "../../shared/ipc.js";
 
+import type { TerminalViewId } from "../store/checkout-store.js";
+
 export interface TopBarProps {
   readonly bootstrap: TerminalBootstrapWire;
+  readonly activeView: TerminalViewId;
   readonly locale: LocaleCode;
   readonly theme: ThemeName;
   readonly t: Translator;
+  readonly onSelectView: (view: TerminalViewId) => void;
   readonly onToggleLocale: () => void;
   readonly onToggleTheme: () => void;
   readonly onOpenConnectivity: () => void;
@@ -16,9 +20,11 @@ export interface TopBarProps {
 
 export const TopBar = memo(function TopBar({
   bootstrap,
+  activeView,
   locale,
   theme,
   t,
+  onSelectView,
   onToggleLocale,
   onToggleTheme,
   onOpenConnectivity,
@@ -64,6 +70,22 @@ export const TopBar = memo(function TopBar({
       </div>
 
       <div className="chk-topbar-controls">
+        <nav aria-label="Workspace" className="chk-nav-group">
+          <Button
+            variant={activeView === "checkout" ? "primary" : "secondary"}
+            data-testid="nav-checkout"
+            onClick={() => onSelectView("checkout")}
+          >
+            {t("nav.checkout")}
+          </Button>
+          <Button
+            variant={activeView === "hardware" ? "primary" : "secondary"}
+            data-testid="nav-hardware"
+            onClick={() => onSelectView("hardware")}
+          >
+            {t("nav.hardware")}
+          </Button>
+        </nav>
         <Button
           variant="secondary"
           shortcut="Alt+L"

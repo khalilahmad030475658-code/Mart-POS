@@ -52,12 +52,18 @@ export interface CartLine {
   readonly priceOverrideReason: string | null;
 }
 
+export type TerminalViewId = "checkout" | "hardware";
+
 export interface LastFinalizedBanner {
+  readonly saleId: string;
   readonly number: string;
   readonly totalPaisa: bigint;
   readonly tenderedCashPaisa: bigint;
   readonly changeDuePaisa: bigint;
   readonly fbrOffline: boolean;
+  readonly printJobId: string | null;
+  readonly printStatus: "PRINTED" | "FAILED" | "QUEUED" | "SKIPPED";
+  readonly printError: string | null;
 }
 
 export type ActiveModal =
@@ -89,10 +95,12 @@ export interface CheckoutBannerMessage {
   readonly actionText?: string;
   readonly details?: string;
   readonly unknownBarcode?: string;
+  readonly retryPrintJobId?: string;
 }
 
 interface CheckoutState {
   readonly loading: boolean;
+  readonly activeView: TerminalViewId;
   readonly bootstrap: TerminalBootstrapWire | null;
   readonly taxCodes: readonly TaxCode[];
   readonly draftId: string;
@@ -122,6 +130,7 @@ interface CheckoutState {
   readonly soundVolume: number;
 
   initialize(): Promise<void>;
+  setActiveView(view: TerminalViewId): void;
   setLocale(locale: LocaleCode): void;
   toggleLocale(): void;
   toggleTheme(): void;
@@ -153,11 +162,15 @@ interface CheckoutState {
   holdCurrentBill(): Promise<void>;
   recallBill(draftId: string): Promise<void>;
   completeFinalizedBill(result: {
+    readonly saleId: string;
     readonly number: string;
     readonly totalPaisa: bigint;
     readonly tenderedCashPaisa: bigint;
     readonly changeDuePaisa: bigint;
     readonly nextDraftId: string;
+    readonly printJobId: string | null;
+    readonly printStatus: "PRINTED" | "FAILED" | "QUEUED" | "SKIPPED";
+    readonly printError: string | null;
   }): void;
   setFinalizing(val: boolean): void;
   refreshHeldBills(): Promise<void>;
@@ -389,6 +402,7 @@ let flashTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useCheckoutStore = create<CheckoutState>((set, get) => ({
   loading: true,
+  activeView: "checkout",
   bootstrap: null,
   taxCodes: [],
   draftId: "draft-init",
@@ -443,6 +457,10 @@ export const useCheckoutStore = create<CheckoutState>((set, get) => ({
       heldBills: boot.heldBills,
       quickItems,
     });
+  },
+
+  setActiveView(view) {
+    set({ activeView: view });
   },
 
   setLocale(locale) {
@@ -782,11 +800,15 @@ export const useCheckoutStore = create<CheckoutState>((set, get) => ({
       finalizing: false,
       banner: null,
       lastFinalized: {
+        saleId: result.saleId,
         number: result.number,
         totalPaisa: result.totalPaisa,
         tenderedCashPaisa: result.tenderedCashPaisa,
         changeDuePaisa: result.changeDuePaisa,
         fbrOffline: false,
+        printJobId: result.printJobId,
+        printStatus: result.printStatus,
+        printError: result.printError,
       },
       bootstrap: state.bootstrap
         ? {

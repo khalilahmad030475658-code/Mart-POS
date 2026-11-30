@@ -33,6 +33,18 @@ export function createPreloadApi(ipcRenderer: ElectronPreloadBridge["ipcRenderer
     logPostPaymentLineVoid: (input) =>
       ipcRenderer.invoke(IPC_CHANNELS.logPostPaymentLineVoid, input),
     openNoSaleDrawer: (input) => ipcRenderer.invoke(IPC_CHANNELS.openNoSaleDrawer, input),
+    getHardwareState: () => ipcRenderer.invoke(IPC_CHANNELS.getHardwareState),
+    updatePrinterConfig: (patch) => ipcRenderer.invoke(IPC_CHANNELS.updatePrinterConfig, patch),
+    runTestPrint: (input) => ipcRenderer.invoke(IPC_CHANNELS.runTestPrint, input ?? {}),
+    runDrawerTest: (input) => ipcRenderer.invoke(IPC_CHANNELS.runDrawerTest, input),
+    listPrintJobs: () => ipcRenderer.invoke(IPC_CHANNELS.listPrintJobs),
+    retryPrintJob: (jobId) => ipcRenderer.invoke(IPC_CHANNELS.retryPrintJob, { jobId }),
+    reprintSale: (input) => ipcRenderer.invoke(IPC_CHANNELS.reprintSale, input),
+    previewReceipt: (input) => ipcRenderer.invoke(IPC_CHANNELS.previewReceipt, input ?? {}),
+    generateSupportBundle: () => ipcRenderer.invoke(IPC_CHANNELS.generateSupportBundle),
+    setSimulatedPrinterFault: (mode) =>
+      ipcRenderer.invoke(IPC_CHANNELS.setSimulatedPrinterFault, { mode }),
+    testScaleBarcode: (barcode) => ipcRenderer.invoke(IPC_CHANNELS.testScaleBarcode, { barcode }),
   };
 }
 

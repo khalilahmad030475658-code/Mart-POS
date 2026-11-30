@@ -80,7 +80,7 @@ async function startStaticRendererServer(
         if (body.channel === "checkout:finalizeBill" && delayMs > 0) {
           await new Promise((r) => setTimeout(r, delayMs));
         }
-        const data = getBridge().controller.handleWireChannel(body.channel, body.payload);
+        const data = await getBridge().controller.handleWireChannel(body.channel, body.payload);
         res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ ok: true, data }));
       } catch (err) {

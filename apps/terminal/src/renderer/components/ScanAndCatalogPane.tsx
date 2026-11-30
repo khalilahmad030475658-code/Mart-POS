@@ -78,6 +78,7 @@ export interface ScanAndCatalogPaneProps {
   readonly onSelectItem: (item: CatalogItemWire) => void;
   readonly onClearSearch: () => void;
   readonly onQuickAddUnknown: (barcode: string) => void;
+  readonly onRetryPrint?: (jobId: string) => void;
   readonly onCopyErrorDetails: (details: string) => void;
 }
 
@@ -104,6 +105,7 @@ export const ScanAndCatalogPane = memo(function ScanAndCatalogPane({
   onSelectItem,
   onClearSearch,
   onQuickAddUnknown,
+  onRetryPrint,
   onCopyErrorDetails,
 }: ScanAndCatalogPaneProps): JSX.Element {
   const tabs: readonly { readonly id: QuickTabKind; readonly label: string }[] = [
@@ -166,6 +168,17 @@ export const ScanAndCatalogPane = memo(function ScanAndCatalogPane({
                   onClick={() => onQuickAddUnknown(banner.unknownBarcode ?? "")}
                 >
                   {t("action.addItem")}
+                </Button>
+              </div>
+            ) : null}
+            {banner.retryPrintJobId && onRetryPrint ? (
+              <div style={{ marginBlockStart: "8px" }}>
+                <Button
+                  variant="primary"
+                  data-testid="retry-print-banner-btn"
+                  onClick={() => onRetryPrint(banner.retryPrintJobId ?? "")}
+                >
+                  {t("print.retryAction")}
                 </Button>
               </div>
             ) : null}

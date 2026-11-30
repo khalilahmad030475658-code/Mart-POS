@@ -11,6 +11,7 @@ import {
   divRoundHalfUp,
   DomainError,
   findActiveTaxCode,
+  formatPkr,
   Money,
   Quantity,
   type Clock,
@@ -28,11 +29,19 @@ import {
   DraftIdRequestSchema,
   FinalizeBillRequestSchema,
   LookupBarcodeRequestSchema,
+  PreviewReceiptRequestSchema,
   QuickAddItemRequestSchema,
   QuickTabRequestSchema,
+  ReprintSaleRequestSchema,
+  RetryPrintJobRequestSchema,
   SaveDraftRequestSchema,
   SearchCustomersRequestSchema,
   SearchItemsRequestSchema,
+  SetSimulatedPrinterFaultRequestSchema,
+  TestDrawerRequestSchema,
+  TestPrintRequestSchema,
+  TestScaleBarcodeRequestSchema,
+  UpdatePrinterConfigRequestSchema,
   VerifyManagerApprovalRequestSchema,
   VoidLineAuditRequestSchema,
   type CatalogItemWire,
@@ -43,6 +52,12 @@ import {
   type LookupBarcodeResponseWire,
   type TerminalBootstrapWire,
 } from "../../shared/ipc.js";
+import {
+  FakePrinter,
+  HardwareDiagnosticsService,
+  PrintQueueService,
+  type PrinterConfig,
+} from "../hardware/index.js";
 import { AuditService } from "./audit-service.js";
 import { AuthService } from "./auth-service.js";
 import {
@@ -243,6 +258,9 @@ export class CheckoutController {
   public readonly stock: StockService;
   public readonly shifts: ShiftService;
   public readonly sales: SalesService;
+  public readonly fakePrinter: FakePrinter;
+  public readonly printQueue: PrintQueueService;
+  public readonly hardware: HardwareDiagnosticsService;
 
   public constructor(
     public readonly conn: LocalDatabaseConnection,
@@ -250,6 +268,7 @@ export class CheckoutController {
     public readonly tenantId: string,
     public readonly branchId: string,
     public readonly terminalCode: string,
+    fakePrinter?: FakePrinter,
   ) {
     this.audit = new AuditService(conn, clock, tenantId, branchId, terminalCode);
     this.auth = new AuthService(conn, clock, this.audit, tenantId, branchId);
@@ -266,6 +285,33 @@ export class CheckoutController {
       branchId,
       terminalCode,
     );
+    this.fakePrinter = fakePrinter ?? new FakePrinter();
+    let diagRef: HardwareDiagnosticsService | null = null;
+    this.printQueue = new PrintQueueService(
+      conn,
+      clock,
+      this.audit,
+      tenantId,
+      branchId,
+      terminalCode,
+      (): PrinterConfig => {
+        if (!diagRef) {
+          throw new DomainError("HARDWARE_NOT_READY", "Hardware service not initialized.");
+        }
+        return diagRef.getPrinterConfig();
+      },
+      this.fakePrinter,
+    );
+    diagRef = new HardwareDiagnosticsService(
+      conn,
+      clock,
+      tenantId,
+      branchId,
+      terminalCode,
+      this.fakePrinter,
+      this.printQueue,
+    );
+    this.hardware = diagRef;
   }
 
   public static bootstrapDemoShop(
@@ -286,466 +332,489 @@ export class CheckoutController {
       return ctrl;
     }
 
-    const cashierRole = ctrl.auth.createRole("Cashier", [
-      "sell",
-      "hold",
-      "open_shift",
-      "close_shift",
-      "discount_line",
-      "discount_bill",
-    ]);
-    const managerRole = ctrl.auth.createRole("Manager", [
-      "sell",
-      "hold",
-      "open_shift",
-      "close_shift",
-      "discount_line",
-      "discount_bill",
-      "discount_unlimited",
-      "edit_items",
-      "change_prices",
-      "price_override",
-      "void_line",
-      "credit_override",
-      "no_sale_drawer_open",
-    ]);
+    let catStaplesId = "";
+    conn.runInTransaction(() => {
+      const cashierRole = ctrl.auth.createRole("Cashier", [
+        "sell",
+        "hold",
+        "open_shift",
+        "close_shift",
+        "discount_line",
+        "discount_bill",
+      ]);
+      const managerRole = ctrl.auth.createRole("Manager", [
+        "sell",
+        "hold",
+        "open_shift",
+        "close_shift",
+        "discount_line",
+        "discount_bill",
+        "discount_unlimited",
+        "edit_items",
+        "change_prices",
+        "price_override",
+        "void_line",
+        "credit_override",
+        "no_sale_drawer_open",
+      ]);
 
-    const cashier = ctrl.auth.createUser({
-      name: "Ali Raza",
-      login: "ali",
-      pin: "1234",
-      roleId: cashierRole.id,
-    });
-    ctrl.auth.createUser({
-      name: "Tariq Mahmood",
-      login: "manager",
-      pin: "9999",
-      roleId: managerRole.id,
-    });
+      const cashier = ctrl.auth.createUser({
+        name: "Ali Raza",
+        login: "ali",
+        pin: "1234",
+        roleId: cashierRole.id,
+      });
+      ctrl.auth.createUser({
+        name: "Tariq Mahmood",
+        login: "manager",
+        pin: "9999",
+        roleId: managerRole.id,
+      });
 
-    ctrl.shifts.openShift({ cashierId: cashier.id, openingFloatPaisa: 500_000n });
+      ctrl.shifts.openShift({ cashierId: cashier.id, openingFloatPaisa: 500_000n });
 
-    ctrl.catalog.upsertTaxCode({
-      code: "STD_18",
-      label: "Standard 18%",
-      rateBp: 1_800n,
-      kind: "standard",
-      effectiveFrom: "2026-01-01",
-      effectiveTo: null,
-      flags: {},
-    });
-    ctrl.catalog.upsertTaxCode({
-      code: "RED_10",
-      label: "Reduced 10%",
-      rateBp: 1_000n,
-      kind: "reduced",
-      effectiveFrom: "2026-01-01",
-      effectiveTo: null,
-      flags: {},
-    });
-    ctrl.catalog.upsertTaxCode({
-      code: "EXEMPT",
-      label: "Exempt 0%",
-      rateBp: 0n,
-      kind: "exempt",
-      effectiveFrom: "2026-01-01",
-      effectiveTo: null,
-      flags: {},
-    });
+      ctrl.catalog.upsertTaxCode({
+        code: "STD_18",
+        label: "Standard 18%",
+        rateBp: 1_800n,
+        kind: "standard",
+        effectiveFrom: "2026-01-01",
+        effectiveTo: null,
+        flags: {},
+      });
+      ctrl.catalog.upsertTaxCode({
+        code: "RED_10",
+        label: "Reduced 10%",
+        rateBp: 1_000n,
+        kind: "reduced",
+        effectiveFrom: "2026-01-01",
+        effectiveTo: null,
+        flags: {},
+      });
+      ctrl.catalog.upsertTaxCode({
+        code: "EXEMPT",
+        label: "Exempt 0%",
+        rateBp: 0n,
+        kind: "exempt",
+        effectiveFrom: "2026-01-01",
+        effectiveTo: null,
+        flags: {},
+      });
 
-    const catStaples = ctrl.catalog.createCategory("Staples & Flour", 1);
-    const catOil = ctrl.catalog.createCategory("Oil & Ghee", 2);
-    const catTea = ctrl.catalog.createCategory("Tea & Dairy", 3);
-    const catWeighed = ctrl.catalog.createCategory("Fresh & Weighed", 4);
-    const catHousehold = ctrl.catalog.createCategory("Household", 5);
+      const catStaples = ctrl.catalog.createCategory("Staples & Flour", 1);
+      catStaplesId = catStaples.id;
+      const catOil = ctrl.catalog.createCategory("Oil & Ghee", 2);
+      const catTea = ctrl.catalog.createCategory("Tea & Dairy", 3);
+      const catWeighed = ctrl.catalog.createCategory("Fresh & Weighed", 4);
+      const catHousehold = ctrl.catalog.createCategory("Household", 5);
 
-    ctrl.setSetting("shop.name", "Al-Madina Super Mart");
-    ctrl.setSetting("checkout.scale_barcode_config", DEFAULT_SCALE_BARCODE_CONFIG);
-    ctrl.setSetting("checkout.cashier_discount_cap_bp", DEFAULT_CASHIER_DISCOUNT_CAP_BP.toString());
-    ctrl.setSetting(
-      "checkout.cashier_discount_cap_paisa",
-      DEFAULT_CASHIER_DISCOUNT_CAP_PAISA.toString(),
-    );
-    ctrl.setSetting(
-      "checkout.qty_guard_threshold_milli",
-      DEFAULT_QTY_GUARD_THRESHOLD_MILLI.toString(),
-    );
+      ctrl.setSetting("shop.name", "Al-Madina Super Mart");
+      ctrl.setSetting("checkout.scale_barcode_config", DEFAULT_SCALE_BARCODE_CONFIG);
+      ctrl.setSetting(
+        "checkout.cashier_discount_cap_bp",
+        DEFAULT_CASHIER_DISCOUNT_CAP_BP.toString(),
+      );
+      ctrl.setSetting(
+        "checkout.cashier_discount_cap_paisa",
+        DEFAULT_CASHIER_DISCOUNT_CAP_PAISA.toString(),
+      );
+      ctrl.setSetting(
+        "checkout.qty_guard_threshold_milli",
+        DEFAULT_QTY_GUARD_THRESHOLD_MILLI.toString(),
+      );
 
-    const demoItems: readonly {
-      readonly code: string;
-      readonly barcode: string;
-      readonly nameEn: string;
-      readonly nameUr: string;
-      readonly unit: string;
-      readonly pricePaisa: bigint;
-      readonly taxCode: string;
-      readonly categoryId: string;
-      readonly isWeighed?: boolean;
-      readonly extraUnits?: readonly {
-        readonly unitName: string;
-        readonly factorToBaseMilli: bigint;
+      const demoItems: readonly {
+        readonly code: string;
         readonly barcode: string;
-        readonly priceOverridePaisa: bigint;
-      }[];
-    }[] = [
-      {
-        code: "SKU-00001",
-        barcode: "8961000000001",
-        nameEn: "Guard Basmati Rice 1kg",
-        nameUr: "گارڈ باسمتی چاول 1 کلو",
-        unit: "pkt",
-        pricePaisa: 34_000n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-        extraUnits: [
-          {
-            unitName: "pack6",
-            factorToBaseMilli: 6_000n,
-            barcode: "8961000000101",
-            priceOverridePaisa: 198_000n,
-          },
-        ],
-      },
-      {
-        code: "SKU-00002",
-        barcode: "8961000000002",
-        nameEn: "Dalda Cooking Oil 1L",
-        nameUr: "ڈالڈا کوکنگ آئل 1 لیٹر",
-        unit: "pkt",
-        pricePaisa: 52_000n,
-        taxCode: "STD_18",
-        categoryId: catOil.id,
-        extraUnits: [
-          {
-            unitName: "carton5",
-            factorToBaseMilli: 5_000n,
-            barcode: "8961000000102",
-            priceOverridePaisa: 255_000n,
-          },
-        ],
-      },
-      {
-        code: "SKU-00003",
-        barcode: "8961000000003",
-        nameEn: "Chakki Atta 10kg",
-        nameUr: "چکی آٹا 10 کلو",
-        unit: "bag",
-        pricePaisa: 125_000n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00004",
-        barcode: "8961000000004",
-        nameEn: "Tapal Danedar Tea 190g",
-        nameUr: "ٹپال دانے دار چائے 190 گرام",
-        unit: "pkt",
-        pricePaisa: 46_000n,
-        taxCode: "STD_18",
-        categoryId: catTea.id,
-        extraUnits: [
-          {
-            unitName: "box12",
-            factorToBaseMilli: 12_000n,
-            barcode: "8961000000104",
-            priceOverridePaisa: 540_000n,
-          },
-        ],
-      },
-      {
-        code: "SKU-00005",
-        barcode: "8961000000005",
-        nameEn: "Olpers Milk 1L",
-        nameUr: "اولپرز دودھ 1 لیٹر",
-        unit: "pkt",
-        pricePaisa: 31_000n,
-        taxCode: "STD_18",
-        categoryId: catTea.id,
-      },
-      {
-        code: "SKU-00006",
-        barcode: "8961000000006",
-        nameEn: "White Sugar 1kg",
-        nameUr: "سفید چینی 1 کلو",
-        unit: "kg",
-        pricePaisa: 16_000n,
-        taxCode: "STD_18",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00007",
-        barcode: "8961000000007",
-        nameEn: "Mezan Banaspati Ghee 1kg",
-        nameUr: "میزان بناسپتی گھی 1 کلو",
-        unit: "pkt",
-        pricePaisa: 54_000n,
-        taxCode: "STD_18",
-        categoryId: catOil.id,
-      },
-      {
-        code: "SKU-00008",
-        barcode: "8961000000008",
-        nameEn: "Daal Masoor 1kg",
-        nameUr: "دال مسور 1 کلو",
-        unit: "kg",
-        pricePaisa: 29_000n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00009",
-        barcode: "8961000000009",
-        nameEn: "Surf Excel 1kg",
-        nameUr: "سرف ایکسل 1 کلو",
-        unit: "pkt",
-        pricePaisa: 48_000n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00010",
-        barcode: "8961000000010",
-        nameEn: "Lux Bath Soap 120g",
-        nameUr: "لکس صابن 120 گرام",
-        unit: "pcs",
-        pricePaisa: 14_500n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00011",
-        barcode: "8961000000011",
-        nameEn: "National Iodized Salt 800g",
-        nameUr: "نیشنل آیوڈائزڈ نمک",
-        unit: "pkt",
-        pricePaisa: 7_500n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00012",
-        barcode: "8961000000012",
-        nameEn: "Shan Biryani Masala 50g",
-        nameUr: "شان بریانی مصالحہ",
-        unit: "box",
-        pricePaisa: 13_000n,
-        taxCode: "STD_18",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00013",
-        barcode: "8961000000013",
-        nameEn: "National Red Chilli 200g",
-        nameUr: "نیشنل لال مرچ 200 گرام",
-        unit: "pkt",
-        pricePaisa: 32_000n,
-        taxCode: "STD_18",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00014",
-        barcode: "8961000000014",
-        nameEn: "Kisan Canola Oil 1L",
-        nameUr: "کسان کینولا آئل 1 لیٹر",
-        unit: "btl",
-        pricePaisa: 56_000n,
-        taxCode: "STD_18",
-        categoryId: catOil.id,
-      },
-      {
-        code: "SKU-00015",
-        barcode: "8961000000015",
-        nameEn: "Nestle Everyday Tea Whitener 200g",
-        nameUr: "نیسلے ایوری ڈے 200 گرام",
-        unit: "pkt",
-        pricePaisa: 38_000n,
-        taxCode: "STD_18",
-        categoryId: catTea.id,
-      },
-      {
-        code: "SKU-00016",
-        barcode: "8961000000016",
-        nameEn: "Lipton Yellow Label 190g",
-        nameUr: "لپٹن ییلو لیبل چائے",
-        unit: "pkt",
-        pricePaisa: 47_500n,
-        taxCode: "STD_18",
-        categoryId: catTea.id,
-      },
-      {
-        code: "SKU-00017",
-        barcode: "8961000000017",
-        nameEn: "Daal Chana 1kg",
-        nameUr: "دال چنا 1 کلو",
-        unit: "kg",
-        pricePaisa: 31_500n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00018",
-        barcode: "8961000000018",
-        nameEn: "Daal Moong 1kg",
-        nameUr: "دال مونگ 1 کلو",
-        unit: "kg",
-        pricePaisa: 33_000n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00019",
-        barcode: "8961000000019",
-        nameEn: "Kabuli Chana 1kg",
-        nameUr: "کابلی چنا 1 کلو",
-        unit: "kg",
-        pricePaisa: 39_000n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      {
-        code: "SKU-00020",
-        barcode: "8961000000020",
-        nameEn: "Vim Dishwash Bar 250g",
-        nameUr: "وم برتن دھونے کا صابن",
-        unit: "pcs",
-        pricePaisa: 9_500n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00021",
-        barcode: "8961000000021",
-        nameEn: "Harpic Toilet Cleaner 500ml",
-        nameUr: "ہارپک کلینر 500 ملی لیٹر",
-        unit: "btl",
-        pricePaisa: 41_000n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00022",
-        barcode: "8961000000022",
-        nameEn: "Dettol Antiseptic 100ml",
-        nameUr: "ڈیٹول 100 ملی لیٹر",
-        unit: "btl",
-        pricePaisa: 27_000n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00023",
-        barcode: "8961000000023",
-        nameEn: "Colgate Toothpaste 75g",
-        nameUr: "کولگیٹ ٹوتھ پیسٹ",
-        unit: "pcs",
-        pricePaisa: 22_000n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00024",
-        barcode: "8961000000024",
-        nameEn: "Sunsilk Shampoo 185ml",
-        nameUr: "سن سلک شیمپو",
-        unit: "btl",
-        pricePaisa: 44_000n,
-        taxCode: "STD_18",
-        categoryId: catHousehold.id,
-      },
-      {
-        code: "SKU-00025",
-        barcode: "8961000000025",
-        nameEn: "Rooh Afza 800ml",
-        nameUr: "روح افزا 800 ملی لیٹر",
-        unit: "btl",
-        pricePaisa: 52_500n,
-        taxCode: "RED_10",
-        categoryId: catTea.id,
-      },
-      {
-        code: "SKU-00026",
-        barcode: "8961000000026",
-        nameEn: "Dawn Bread Large",
-        nameUr: "ڈان ڈبل روٹی بڑی",
-        unit: "pcs",
-        pricePaisa: 23_000n,
-        taxCode: "EXEMPT",
-        categoryId: catStaples.id,
-      },
-      // Weighed items with 5-digit PLU codes for scale EAN-13 barcodes (prefix 20 weight / 21 price)
-      {
-        code: "00105",
-        barcode: "8961000000105",
-        nameEn: "Fresh Tomatoes (Weighed)",
-        nameUr: "تازہ ٹماٹر (وزن)",
-        unit: "kg",
-        pricePaisa: 18_000n,
-        taxCode: "EXEMPT",
-        categoryId: catWeighed.id,
-        isWeighed: true,
-      },
-      {
-        code: "00106",
-        barcode: "8961000000106",
-        nameEn: "Fresh Onions (Weighed)",
-        nameUr: "تازہ پیاز (وزن)",
-        unit: "kg",
-        pricePaisa: 14_000n,
-        taxCode: "EXEMPT",
-        categoryId: catWeighed.id,
-        isWeighed: true,
-      },
-      {
-        code: "00107",
-        barcode: "8961000000107",
-        nameEn: "Potatoes (Weighed)",
-        nameUr: "آلو (وزن)",
-        unit: "kg",
-        pricePaisa: 12_000n,
-        taxCode: "EXEMPT",
-        categoryId: catWeighed.id,
-        isWeighed: true,
-      },
-      {
-        code: "00108",
-        barcode: "8961000000108",
-        nameEn: "Open Super Basmati (Weighed)",
-        nameUr: "کھلا سپر باسمتی چاول (وزن)",
-        unit: "kg",
-        pricePaisa: 36_000n,
-        taxCode: "EXEMPT",
-        categoryId: catWeighed.id,
-        isWeighed: true,
-      },
-    ];
+        readonly nameEn: string;
+        readonly nameUr: string;
+        readonly unit: string;
+        readonly pricePaisa: bigint;
+        readonly taxCode: string;
+        readonly categoryId: string;
+        readonly isWeighed?: boolean;
+        readonly extraUnits?: readonly {
+          readonly unitName: string;
+          readonly factorToBaseMilli: bigint;
+          readonly barcode: string;
+          readonly priceOverridePaisa: bigint;
+        }[];
+      }[] = [
+        {
+          code: "SKU-00001",
+          barcode: "8961000000001",
+          nameEn: "Guard Basmati Rice 1kg",
+          nameUr: "گارڈ باسمتی چاول 1 کلو",
+          unit: "pkt",
+          pricePaisa: 34_000n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+          extraUnits: [
+            {
+              unitName: "pack6",
+              factorToBaseMilli: 6_000n,
+              barcode: "8961000000101",
+              priceOverridePaisa: 198_000n,
+            },
+          ],
+        },
+        {
+          code: "SKU-00002",
+          barcode: "8961000000002",
+          nameEn: "Dalda Cooking Oil 1L",
+          nameUr: "ڈالڈا کوکنگ آئل 1 لیٹر",
+          unit: "pkt",
+          pricePaisa: 52_000n,
+          taxCode: "STD_18",
+          categoryId: catOil.id,
+          extraUnits: [
+            {
+              unitName: "carton5",
+              factorToBaseMilli: 5_000n,
+              barcode: "8961000000102",
+              priceOverridePaisa: 255_000n,
+            },
+          ],
+        },
+        {
+          code: "SKU-00003",
+          barcode: "8961000000003",
+          nameEn: "Chakki Atta 10kg",
+          nameUr: "چکی آٹا 10 کلو",
+          unit: "bag",
+          pricePaisa: 125_000n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00004",
+          barcode: "8961000000004",
+          nameEn: "Tapal Danedar Tea 190g",
+          nameUr: "ٹپال دانے دار چائے 190 گرام",
+          unit: "pkt",
+          pricePaisa: 46_000n,
+          taxCode: "STD_18",
+          categoryId: catTea.id,
+          extraUnits: [
+            {
+              unitName: "box12",
+              factorToBaseMilli: 12_000n,
+              barcode: "8961000000104",
+              priceOverridePaisa: 540_000n,
+            },
+          ],
+        },
+        {
+          code: "SKU-00005",
+          barcode: "8961000000005",
+          nameEn: "Olpers Milk 1L",
+          nameUr: "اولپرز دودھ 1 لیٹر",
+          unit: "pkt",
+          pricePaisa: 31_000n,
+          taxCode: "STD_18",
+          categoryId: catTea.id,
+        },
+        {
+          code: "SKU-00006",
+          barcode: "8961000000006",
+          nameEn: "White Sugar 1kg",
+          nameUr: "سفید چینی 1 کلو",
+          unit: "kg",
+          pricePaisa: 16_000n,
+          taxCode: "STD_18",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00007",
+          barcode: "8961000000007",
+          nameEn: "Mezan Banaspati Ghee 1kg",
+          nameUr: "میزان بناسپتی گھی 1 کلو",
+          unit: "pkt",
+          pricePaisa: 54_000n,
+          taxCode: "STD_18",
+          categoryId: catOil.id,
+        },
+        {
+          code: "SKU-00008",
+          barcode: "8961000000008",
+          nameEn: "Daal Masoor 1kg",
+          nameUr: "دال مسور 1 کلو",
+          unit: "kg",
+          pricePaisa: 29_000n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00009",
+          barcode: "8961000000009",
+          nameEn: "Surf Excel 1kg",
+          nameUr: "سرف ایکسل 1 کلو",
+          unit: "pkt",
+          pricePaisa: 48_000n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00010",
+          barcode: "8961000000010",
+          nameEn: "Lux Bath Soap 120g",
+          nameUr: "لکس صابن 120 گرام",
+          unit: "pcs",
+          pricePaisa: 14_500n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00011",
+          barcode: "8961000000011",
+          nameEn: "National Iodized Salt 800g",
+          nameUr: "نیشنل آیوڈائزڈ نمک",
+          unit: "pkt",
+          pricePaisa: 7_500n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00012",
+          barcode: "8961000000012",
+          nameEn: "Shan Biryani Masala 50g",
+          nameUr: "شان بریانی مصالحہ",
+          unit: "box",
+          pricePaisa: 13_000n,
+          taxCode: "STD_18",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00013",
+          barcode: "8961000000013",
+          nameEn: "National Red Chilli 200g",
+          nameUr: "نیشنل لال مرچ 200 گرام",
+          unit: "pkt",
+          pricePaisa: 32_000n,
+          taxCode: "STD_18",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00014",
+          barcode: "8961000000014",
+          nameEn: "Kisan Canola Oil 1L",
+          nameUr: "کسان کینولا آئل 1 لیٹر",
+          unit: "btl",
+          pricePaisa: 56_000n,
+          taxCode: "STD_18",
+          categoryId: catOil.id,
+        },
+        {
+          code: "SKU-00015",
+          barcode: "8961000000015",
+          nameEn: "Nestle Everyday Tea Whitener 200g",
+          nameUr: "نیسلے ایوری ڈے 200 گرام",
+          unit: "pkt",
+          pricePaisa: 38_000n,
+          taxCode: "STD_18",
+          categoryId: catTea.id,
+        },
+        {
+          code: "SKU-00016",
+          barcode: "8961000000016",
+          nameEn: "Lipton Yellow Label 190g",
+          nameUr: "لپٹن ییلو لیبل چائے",
+          unit: "pkt",
+          pricePaisa: 47_500n,
+          taxCode: "STD_18",
+          categoryId: catTea.id,
+        },
+        {
+          code: "SKU-00017",
+          barcode: "8961000000017",
+          nameEn: "Daal Chana 1kg",
+          nameUr: "دال چنا 1 کلو",
+          unit: "kg",
+          pricePaisa: 31_500n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00018",
+          barcode: "8961000000018",
+          nameEn: "Daal Moong 1kg",
+          nameUr: "دال مونگ 1 کلو",
+          unit: "kg",
+          pricePaisa: 33_000n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00019",
+          barcode: "8961000000019",
+          nameEn: "Kabuli Chana 1kg",
+          nameUr: "کابلی چنا 1 کلو",
+          unit: "kg",
+          pricePaisa: 39_000n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        {
+          code: "SKU-00020",
+          barcode: "8961000000020",
+          nameEn: "Vim Dishwash Bar 250g",
+          nameUr: "وم برتن دھونے کا صابن",
+          unit: "pcs",
+          pricePaisa: 9_500n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00021",
+          barcode: "8961000000021",
+          nameEn: "Harpic Toilet Cleaner 500ml",
+          nameUr: "ہارپک کلینر 500 ملی لیٹر",
+          unit: "btl",
+          pricePaisa: 41_000n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00022",
+          barcode: "8961000000022",
+          nameEn: "Dettol Antiseptic 100ml",
+          nameUr: "ڈیٹول 100 ملی لیٹر",
+          unit: "btl",
+          pricePaisa: 27_000n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00023",
+          barcode: "8961000000023",
+          nameEn: "Colgate Toothpaste 75g",
+          nameUr: "کولگیٹ ٹوتھ پیسٹ",
+          unit: "pcs",
+          pricePaisa: 22_000n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00024",
+          barcode: "8961000000024",
+          nameEn: "Sunsilk Shampoo 185ml",
+          nameUr: "سن سلک شیمپو",
+          unit: "btl",
+          pricePaisa: 44_000n,
+          taxCode: "STD_18",
+          categoryId: catHousehold.id,
+        },
+        {
+          code: "SKU-00025",
+          barcode: "8961000000025",
+          nameEn: "Rooh Afza 800ml",
+          nameUr: "روح افزا 800 ملی لیٹر",
+          unit: "btl",
+          pricePaisa: 52_500n,
+          taxCode: "RED_10",
+          categoryId: catTea.id,
+        },
+        {
+          code: "SKU-00026",
+          barcode: "8961000000026",
+          nameEn: "Dawn Bread Large",
+          nameUr: "ڈان ڈبل روٹی بڑی",
+          unit: "pcs",
+          pricePaisa: 23_000n,
+          taxCode: "EXEMPT",
+          categoryId: catStaples.id,
+        },
+        // Weighed items with 5-digit PLU codes for scale EAN-13 barcodes (prefix 20 weight / 21 price)
+        {
+          code: "00105",
+          barcode: "8961000000105",
+          nameEn: "Fresh Tomatoes (Weighed)",
+          nameUr: "تازہ ٹماٹر (وزن)",
+          unit: "kg",
+          pricePaisa: 18_000n,
+          taxCode: "EXEMPT",
+          categoryId: catWeighed.id,
+          isWeighed: true,
+        },
+        {
+          code: "00106",
+          barcode: "8961000000106",
+          nameEn: "Fresh Onions (Weighed)",
+          nameUr: "تازہ پیاز (وزن)",
+          unit: "kg",
+          pricePaisa: 14_000n,
+          taxCode: "EXEMPT",
+          categoryId: catWeighed.id,
+          isWeighed: true,
+        },
+        {
+          code: "00107",
+          barcode: "8961000000107",
+          nameEn: "Potatoes (Weighed)",
+          nameUr: "آلو (وزن)",
+          unit: "kg",
+          pricePaisa: 12_000n,
+          taxCode: "EXEMPT",
+          categoryId: catWeighed.id,
+          isWeighed: true,
+        },
+        {
+          code: "00108",
+          barcode: "8961000000108",
+          nameEn: "Open Super Basmati (Weighed)",
+          nameUr: "کھلا سپر باسمتی چاول (وزن)",
+          unit: "kg",
+          pricePaisa: 36_000n,
+          taxCode: "EXEMPT",
+          categoryId: catWeighed.id,
+          isWeighed: true,
+        },
+      ];
 
-    for (const item of demoItems) {
-      const created = ctrl.catalog.createItem({
-        code: item.code,
-        nameEn: item.nameEn,
-        nameUr: item.nameUr,
-        receiptName: item.nameEn.slice(0, 36),
-        categoryId: item.categoryId,
-        baseUnit: item.unit,
-        taxCode: item.taxCode,
-        priceIncludesTax: true,
-        trackBatch: false,
-        isWeighed: item.isWeighed ?? false,
-        reorderLevelMilli: 5_000n,
-        pricePaisa: item.pricePaisa,
-        primaryBarcode: item.barcode,
-        ...(item.extraUnits ? { extraUnits: [...item.extraUnits] } : {}),
+      for (const item of demoItems) {
+        const created = ctrl.catalog.createItem({
+          code: item.code,
+          nameEn: item.nameEn,
+          nameUr: item.nameUr,
+          receiptName: item.nameEn.slice(0, 36),
+          categoryId: item.categoryId,
+          baseUnit: item.unit,
+          taxCode: item.taxCode,
+          priceIncludesTax: true,
+          trackBatch: false,
+          isWeighed: item.isWeighed ?? false,
+          reorderLevelMilli: 5_000n,
+          pricePaisa: item.pricePaisa,
+          primaryBarcode: item.barcode,
+          ...(item.extraUnits ? { extraUnits: [...item.extraUnits] } : {}),
+        });
+        ctrl.stock.recordMovement({
+          itemId: created.id,
+          batchId: null,
+          qtyDeltaMilli: 200_000n,
+          reason: "purchase_receipt",
+          sourceDocType: "opening",
+          sourceDocId: "demo-open-1",
+          costPaisa: item.pricePaisa - 2_000n > 0n ? item.pricePaisa - 2_000n : 0n,
+        });
+      }
+
+      ctrl.customers.createCustomer({
+        name: "Bilal Ahmed",
+        phone: "0300-1234567",
+        creditLimitPaisa: 50_000n,
       });
-      ctrl.stock.recordMovement({
-        itemId: created.id,
-        batchId: null,
-        qtyDeltaMilli: 200_000n,
-        reason: "purchase_receipt",
-        sourceDocType: "opening",
-        sourceDocId: "demo-open-1",
-        costPaisa: item.pricePaisa - 2_000n > 0n ? item.pricePaisa - 2_000n : 0n,
+      ctrl.customers.createCustomer({
+        name: "Sadia Khan",
+        phone: "0321-9876543",
+        creditLimitPaisa: 500_000n,
       });
-    }
+      ctrl.customers.createCustomer({
+        name: "Haji Traders",
+        phone: "0333-5551122",
+        creditLimitPaisa: 2_000_000n,
+      });
+    });
 
     // Optional large-catalog seed for 50,000-item search performance tests (Blueprint 1.4)
     const extraCount = options.extraCatalogItems ?? 0;
@@ -798,7 +867,7 @@ export class CheckoutController {
             nameEn,
             nameUr,
             nameEn.slice(0, 36),
-            catStaples.id,
+            catStaplesId,
             now,
             now,
           );
@@ -814,22 +883,6 @@ export class CheckoutController {
       conn.raw.exec("ANALYZE;");
       conn.raw.exec("PRAGMA wal_checkpoint(TRUNCATE);");
     }
-
-    ctrl.customers.createCustomer({
-      name: "Bilal Ahmed",
-      phone: "0300-1234567",
-      creditLimitPaisa: 50_000n,
-    });
-    ctrl.customers.createCustomer({
-      name: "Sadia Khan",
-      phone: "0321-9876543",
-      creditLimitPaisa: 500_000n,
-    });
-    ctrl.customers.createCustomer({
-      name: "Haji Traders",
-      phone: "0333-5551122",
-      creditLimitPaisa: 2_000_000n,
-    });
 
     return ctrl;
   }
@@ -1460,7 +1513,7 @@ export class CheckoutController {
   /**
    * Typed IPC dispatcher shared identically by Electron ipcMain and local loopback bridge.
    */
-  public handleWireChannel(channel: string, rawPayload: unknown): unknown {
+  public async handleWireChannel(channel: string, rawPayload: unknown): Promise<unknown> {
     switch (channel) {
       case "checkout:bootstrap":
         return this.getBootstrapState();
@@ -1614,6 +1667,30 @@ export class CheckoutController {
             reference: p.reference,
           })),
         });
+        // Printing executes STRICTLY AFTER SalesService.finalizeBill has committed (Rule 9 & Scenario 6).
+        // Printer faults NEVER roll back or block the saved bill.
+        let printJobId: string | null = null;
+        let printStatus: "PRINTED" | "FAILED" | "QUEUED" | "SKIPPED" = "SKIPPED";
+        let printError: string | null = null;
+        const printerConfig = this.hardware.getPrinterConfig();
+        if (!result.idempotentReplay && printerConfig.autoPrintOnFinalize) {
+          const hasCashPayment = req.payments.some((p) => p.method === "cash");
+          try {
+            const outcome = await this.printQueue.enqueueAndPrintSale(result.id, {
+              openDrawer: hasCashPayment && printerConfig.openDrawerOnCashSale,
+            });
+            printJobId = outcome.job.id;
+            printStatus = outcome.printed ? "PRINTED" : "FAILED";
+            printError = outcome.errorMessage;
+          } catch (printErr) {
+            printStatus = "FAILED";
+            printError =
+              printErr instanceof Error
+                ? printErr.message
+                : "Bill saved, but receipt could not be printed. Check printer and retry.";
+          }
+        }
+
         return {
           id: result.id,
           draftId: result.draftId,
@@ -1624,6 +1701,9 @@ export class CheckoutController {
           roundingPaisa: bigintToWire(result.roundingPaisa),
           totalPaisa: bigintToWire(result.totalPaisa),
           idempotentReplay: result.idempotentReplay,
+          printJobId,
+          printStatus,
+          printError,
           nextDraftId: generateUuidV7(this.clock),
         };
       }
@@ -1635,11 +1715,99 @@ export class CheckoutController {
 
       case "checkout:openNoSaleDrawer": {
         const req = DrawerAuditRequestSchema.parse(rawPayload);
-        return { auditId: this.openNoSaleDrawer(req) };
+        const auditId = this.openNoSaleDrawer(req);
+        await this.printQueue.kickDrawer(req.requesterUserId, req.reason);
+        return { auditId };
+      }
+
+      // Phase 1C Hardware & Print Queue channels
+      case "hardware:getState":
+        return this.hardware.getDiagnosticsState();
+
+      case "hardware:updateConfig": {
+        const req = UpdatePrinterConfigRequestSchema.parse(rawPayload);
+        const patch: Partial<PrinterConfig> = {};
+        for (const [k, v] of Object.entries(req)) {
+          if (v !== undefined) {
+            (patch as Record<string, unknown>)[k] = v;
+          }
+        }
+        return this.hardware.updatePrinterConfig(patch);
+      }
+
+      case "hardware:testPrint": {
+        const req = TestPrintRequestSchema.parse(rawPayload ?? {});
+        return this.printQueue.printDiagnosticTest(req.language);
+      }
+
+      case "hardware:testDrawer": {
+        const req = TestDrawerRequestSchema.parse(rawPayload);
+        return this.printQueue.kickDrawer(req.actorId, req.reason);
+      }
+
+      case "hardware:listPrintJobs":
+        return this.printQueue.listJobs(40);
+
+      case "hardware:retryPrintJob": {
+        const req = RetryPrintJobRequestSchema.parse(rawPayload);
+        return this.printQueue.retryJob(req.jobId);
+      }
+
+      case "hardware:reprintSale": {
+        const req = ReprintSaleRequestSchema.parse(rawPayload);
+        return this.printQueue.enqueueAndPrintSale(req.saleId, {
+          isReprint: true,
+          actorId: req.actorId,
+          ...(req.language ? { language: req.language } : {}),
+        });
+      }
+
+      case "hardware:previewReceipt": {
+        const req = PreviewReceiptRequestSchema.parse(rawPayload ?? {});
+        return this.printQueue.renderPreviewHtml({
+          saleId: req.saleId ?? null,
+          ...(req.language ? { language: req.language } : {}),
+          ...(req.paperWidthMm ? { paperWidthMm: req.paperWidthMm } : {}),
+        });
+      }
+
+      case "hardware:supportBundle":
+        return this.hardware.generateSupportBundle();
+
+      case "hardware:setSimulatedFault": {
+        const req = SetSimulatedPrinterFaultRequestSchema.parse(rawPayload);
+        return { mode: this.hardware.setSimulatedFault(req.mode) };
+      }
+
+      case "hardware:testScaleBarcode": {
+        const req = TestScaleBarcodeRequestSchema.parse(rawPayload);
+        const scaleConfig = this.getSetting<ScaleBarcodeConfig>(
+          "checkout.scale_barcode_config",
+          DEFAULT_SCALE_BARCODE_CONFIG,
+        );
+        const parsed = this.hardware.testScaleBarcode(req.barcode, scaleConfig);
+        if (!parsed) {
+          return { matched: false };
+        }
+        return {
+          matched: true,
+          mode: parsed.mode,
+          itemCode: parsed.itemCode,
+          valueString:
+            parsed.mode === "weight"
+              ? `${formatQtyPlain(parsed.weightMilli)} kg`
+              : formatPkr(Money.fromPaisa(parsed.totalPricePaisa)),
+        };
       }
 
       default:
         throw new DomainError("UNKNOWN_IPC_CHANNEL", `Unknown IPC channel: ${channel}`);
     }
   }
+}
+
+function formatQtyPlain(milli: bigint): string {
+  const whole = milli / 1000n;
+  const frac = (milli % 1000n).toString().padStart(3, "0");
+  return `${whole}.${frac}`;
 }

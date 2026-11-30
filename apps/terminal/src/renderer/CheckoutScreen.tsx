@@ -28,6 +28,7 @@ import {
 } from "./components/CheckoutDialogs.js";
 import { DiscountDialog } from "./components/DiscountDialog.js";
 import { FunctionKeyBar } from "./components/FunctionKeyBar.js";
+import { HardwareDiagnosticsView } from "./components/HardwareDiagnosticsView.js";
 import { PaymentDialog } from "./components/PaymentDialog.js";
 import { QuickAddItemDialog } from "./components/QuickAddItemDialog.js";
 import { ScanAndCatalogPane } from "./components/ScanAndCatalogPane.js";
@@ -43,6 +44,7 @@ export function CheckoutScreen(): JSX.Element {
   const store = useCheckoutStore();
   const {
     loading,
+    activeView,
     bootstrap,
     taxCodes,
     draftId,
@@ -422,11 +424,63 @@ export function CheckoutScreen(): JSX.Element {
     state.setActiveModal({ kind: "payment" });
   }, [t]);
 
-  const handleReprint = useCallback(() => {
+  const handleReprint = useCallback(async () => {
     const state = useCheckoutStore.getState();
-    if (!state.lastFinalized) return;
-    state.showToast(t("checkout.receiptQueuedToast", { number: state.lastFinalized.number }));
+    if (!state.lastFinalized || !state.bootstrap) return;
+    try {
+      const outcome = await getTerminalApi().reprintSale({
+        saleId: state.lastFinalized.saleId,
+        actorId: state.bootstrap.cashier.userId,
+      });
+      if (outcome.printed) {
+        state.setBanner(null);
+        state.showToast(t("print.reprintSuccess", { number: state.lastFinalized.number }));
+      } else {
+        state.setBanner({
+          tone: "warning",
+          title: t("print.savedPrinterProblemTitle", { number: state.lastFinalized.number }),
+          actionText:
+            outcome.errorMessage ??
+            t("print.reprintFailed", { number: state.lastFinalized.number }),
+          retryPrintJobId: outcome.job.id,
+        });
+      }
+    } catch (err) {
+      state.setBanner({
+        tone: "danger",
+        title:
+          err instanceof ApiClientError
+            ? err.message
+            : t("print.reprintFailed", { number: state.lastFinalized.number }),
+      });
+    }
   }, [t]);
+
+  const handleRetryPrint = useCallback(
+    async (jobId: string) => {
+      const state = useCheckoutStore.getState();
+      try {
+        const outcome = await getTerminalApi().retryPrintJob(jobId);
+        if (outcome.printed) {
+          state.setBanner(null);
+          state.showToast(t("print.reprintSuccess", { number: outcome.job.docNumber }));
+        } else {
+          state.setBanner({
+            tone: "warning",
+            title: t("print.savedPrinterProblemTitle", { number: outcome.job.docNumber }),
+            actionText: outcome.errorMessage ?? t("hw.statusProblem"),
+            retryPrintJobId: outcome.job.id,
+          });
+        }
+      } catch (err) {
+        state.setBanner({
+          tone: "danger",
+          title: err instanceof ApiClientError ? err.message : t("error.serviceUnavailable"),
+        });
+      }
+    },
+    [t],
+  );
 
   const handleOpenDrawer = useCallback(async () => {
     const state = useCheckoutStore.getState();
@@ -461,7 +515,7 @@ export function CheckoutScreen(): JSX.Element {
         return;
       }
 
-      if (state.activeModal !== null) {
+      if (state.activeModal !== null || state.activeView !== "checkout") {
         return;
       }
 
@@ -479,7 +533,7 @@ export function CheckoutScreen(): JSX.Element {
       }
 
       if (event.ctrlKey && event.key.toLowerCase() === "p") {
-        handleReprint();
+        void handleReprint();
         return;
       }
 
@@ -662,16 +716,18 @@ export function CheckoutScreen(): JSX.Element {
     <div className="chk-shell" data-testid="checkout-shell">
       <TopBar
         bootstrap={bootstrap}
+        activeView={activeView}
         locale={locale}
         theme={theme}
         t={t}
+        onSelectView={store.setActiveView}
         onToggleLocale={store.toggleLocale}
         onToggleTheme={store.toggleTheme}
         onOpenConnectivity={handleOpenConnectivity}
         onOpenFbr={handleOpenFbr}
       />
 
-      {recoveredDraft ? (
+      {activeView === "checkout" && recoveredDraft ? (
         <div className="chk-recovery-strip" data-testid="recovered-draft-banner">
           <div
             style={{
@@ -715,69 +771,78 @@ export function CheckoutScreen(): JSX.Element {
         <div aria-hidden="true" />
       )}
 
-      <div className="chk-workspace">
-        <ScanAndCatalogPane
-          scanInputRef={scanInputRef}
-          scanQuery={scanQuery}
-          scanFlashError={scanFlashError}
-          pendingMultiplierMilli={pendingMultiplierMilli}
-          activeTab={activeTab}
-          selectedCategoryId={selectedCategoryId}
-          categories={bootstrap.categories}
-          quickItems={quickItems}
-          searchResults={searchResults}
-          searchOpen={searchOpen}
-          activeSearchIndex={activeSearchIndex}
-          banner={banner}
-          locale={locale}
-          grouping={grouping}
-          numerals={numerals}
-          t={t}
-          onScanQueryChange={handleScanQueryChange}
-          onScanKeyDown={handleScanKeyDown}
-          onSelectTab={handleSelectTab}
-          onSelectItem={handleSelectCatalogItem}
-          onClearSearch={handleClearSearch}
-          onQuickAddUnknown={handleQuickAddUnknown}
-          onCopyErrorDetails={handleCopyErrorDetails}
-        />
+      {activeView === "hardware" ? (
+        <HardwareDiagnosticsView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : (
+        <div className="chk-workspace">
+          <ScanAndCatalogPane
+            scanInputRef={scanInputRef}
+            scanQuery={scanQuery}
+            scanFlashError={scanFlashError}
+            pendingMultiplierMilli={pendingMultiplierMilli}
+            activeTab={activeTab}
+            selectedCategoryId={selectedCategoryId}
+            categories={bootstrap.categories}
+            quickItems={quickItems}
+            searchResults={searchResults}
+            searchOpen={searchOpen}
+            activeSearchIndex={activeSearchIndex}
+            banner={banner}
+            locale={locale}
+            grouping={grouping}
+            numerals={numerals}
+            t={t}
+            onScanQueryChange={handleScanQueryChange}
+            onScanKeyDown={handleScanKeyDown}
+            onSelectTab={handleSelectTab}
+            onSelectItem={handleSelectCatalogItem}
+            onClearSearch={handleClearSearch}
+            onQuickAddUnknown={handleQuickAddUnknown}
+            onRetryPrint={(jobId) => void handleRetryPrint(jobId)}
+            onCopyErrorDetails={handleCopyErrorDetails}
+          />
 
-        <BillPane
-          lines={lines}
-          totals={totals}
-          selectedLineId={selectedLineId}
-          customer={customer}
+          <BillPane
+            lines={lines}
+            totals={totals}
+            selectedLineId={selectedLineId}
+            customer={customer}
+            heldCount={heldBills.length}
+            lastFinalized={lastFinalized}
+            locale={locale}
+            grouping={grouping}
+            numerals={numerals}
+            t={t}
+            onSelectLine={handleSelectLine}
+            onOpenCustomer={handleOpenCustomer}
+            onOpenFind={handleOpenFind}
+            onOpenPay={handleOpenPay}
+            onReprintLast={() => void handleReprint()}
+          />
+        </div>
+      )}
+
+      {activeView === "checkout" ? (
+        <FunctionKeyBar
+          hasLines={lines.length > 0}
           heldCount={heldBills.length}
-          lastFinalized={lastFinalized}
-          locale={locale}
-          grouping={grouping}
-          numerals={numerals}
+          hasLastFinalized={lastFinalized !== null}
           t={t}
-          onSelectLine={handleSelectLine}
-          onOpenCustomer={handleOpenCustomer}
-          onOpenFind={handleOpenFind}
-          onOpenPay={handleOpenPay}
-          onReprintLast={handleReprint}
+          onHelp={handleOpenHelp}
+          onFind={handleOpenFind}
+          onCustomer={handleOpenCustomer}
+          onHold={handleHoldButtonClick}
+          onRecall={handleOpenRecall}
+          onDiscount={handleOpenDiscount}
+          onPriceCheck={handleOpenPriceCheck}
+          onReturn={handleOpenReturnNotice}
+          onManager={handleOpenManager}
+          onDrawer={handleDrawerButtonClick}
+          onReprint={() => void handleReprint()}
         />
-      </div>
-
-      <FunctionKeyBar
-        hasLines={lines.length > 0}
-        heldCount={heldBills.length}
-        hasLastFinalized={lastFinalized !== null}
-        t={t}
-        onHelp={handleOpenHelp}
-        onFind={handleOpenFind}
-        onCustomer={handleOpenCustomer}
-        onHold={handleHoldButtonClick}
-        onRecall={handleOpenRecall}
-        onDiscount={handleOpenDiscount}
-        onPriceCheck={handleOpenPriceCheck}
-        onReturn={handleOpenReturnNotice}
-        onManager={handleOpenManager}
-        onDrawer={handleDrawerButtonClick}
-        onReprint={handleReprint}
-      />
+      ) : (
+        <div aria-hidden="true" />
+      )}
 
       {/* Centralized screen-reader live region (modern-web-guidance/accessibility) */}
       <div ref={liveRegionRef} className="visually-hidden" aria-live="polite" aria-atomic="true" />
@@ -806,6 +871,14 @@ export function CheckoutScreen(): JSX.Element {
             store.completeFinalizedBill(res);
             playFeedbackTone("scan_ok", soundVolume);
             announceLive(t("checkout.billSavedTitle", { number: res.number }));
+            if (res.printStatus === "FAILED") {
+              store.setBanner({
+                tone: "warning",
+                title: t("print.savedPrinterProblemTitle", { number: res.number }),
+                ...(res.printError ? { actionText: res.printError } : {}),
+                ...(res.printJobId ? { retryPrintJobId: res.printJobId } : {}),
+              });
+            }
           }}
         />
       ) : null}

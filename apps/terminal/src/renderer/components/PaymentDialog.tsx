@@ -50,11 +50,15 @@ export interface PaymentDialogProps {
   readonly t: Translator;
   readonly onClose: () => void;
   readonly onCompleted: (result: {
+    readonly saleId: string;
     readonly number: string;
     readonly totalPaisa: bigint;
     readonly tenderedCashPaisa: bigint;
     readonly changeDuePaisa: bigint;
     readonly nextDraftId: string;
+    readonly printJobId: string | null;
+    readonly printStatus: "PRINTED" | "FAILED" | "QUEUED" | "SKIPPED";
+    readonly printError: string | null;
   }) => void;
 }
 
@@ -310,11 +314,15 @@ export function PaymentDialog({
       const changeDue = allPayments.reduce((acc, p) => acc + p.changePaisa, 0n);
 
       onCompleted({
+        saleId: res.id,
         number: res.number,
         totalPaisa: bigintFromWire(res.totalPaisa),
         tenderedCashPaisa: tenderedCash,
         changeDuePaisa: changeDue,
         nextDraftId: res.nextDraftId,
+        printJobId: res.printJobId ?? null,
+        printStatus: res.printStatus ?? "SKIPPED",
+        printError: res.printError ?? null,
       });
     } catch (err) {
       const msg = err instanceof ApiClientError ? err.message : t("error.serviceUnavailable");

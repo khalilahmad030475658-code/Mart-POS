@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: "node",
     testTimeout: 30_000,
+    maxWorkers: 2,
     include: [
       "tools/**/*.test.ts",
       "packages/**/*.test.ts",

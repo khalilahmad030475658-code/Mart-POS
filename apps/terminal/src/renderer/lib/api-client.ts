@@ -74,5 +74,17 @@ export function getTerminalApi(): TerminalApi {
     logPostPaymentLineVoid: (input) =>
       invokeLoopbackRpc(IPC_CHANNELS.logPostPaymentLineVoid, input),
     openNoSaleDrawer: (input) => invokeLoopbackRpc(IPC_CHANNELS.openNoSaleDrawer, input),
+    getHardwareState: () => invokeLoopbackRpc(IPC_CHANNELS.getHardwareState),
+    updatePrinterConfig: (patch) => invokeLoopbackRpc(IPC_CHANNELS.updatePrinterConfig, patch),
+    runTestPrint: (input) => invokeLoopbackRpc(IPC_CHANNELS.runTestPrint, input ?? {}),
+    runDrawerTest: (input) => invokeLoopbackRpc(IPC_CHANNELS.runDrawerTest, input),
+    listPrintJobs: () => invokeLoopbackRpc(IPC_CHANNELS.listPrintJobs),
+    retryPrintJob: (jobId) => invokeLoopbackRpc(IPC_CHANNELS.retryPrintJob, { jobId }),
+    reprintSale: (input) => invokeLoopbackRpc(IPC_CHANNELS.reprintSale, input),
+    previewReceipt: (input) => invokeLoopbackRpc(IPC_CHANNELS.previewReceipt, input ?? {}),
+    generateSupportBundle: () => invokeLoopbackRpc(IPC_CHANNELS.generateSupportBundle),
+    setSimulatedPrinterFault: (mode) =>
+      invokeLoopbackRpc(IPC_CHANNELS.setSimulatedPrinterFault, { mode }),
+    testScaleBarcode: (barcode) => invokeLoopbackRpc(IPC_CHANNELS.testScaleBarcode, { barcode }),
   };
 }

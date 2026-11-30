@@ -146,6 +146,90 @@ export const DraftIdRequestSchema = z.object({
   draftId: z.string().min(1).max(128),
 });
 
+// Phase 1C: Hardware, Receipt Printing & Diagnostics Schemas
+export const PrinterProfileIdSchema = z.enum([
+  "generic_80mm",
+  "generic_58mm",
+  "epson_tm_t82",
+  "xprinter_xp_80t",
+  "black_copper_bc85ac",
+]);
+
+export const PrinterTransportKindSchema = z.enum(["fake", "usb", "serial", "lan"]);
+export const ReceiptLanguageSchema = z.enum(["en", "ur", "bilingual"]);
+export const ReceiptRenderModeSchema = z.enum(["raster", "text"]);
+export const PaperWidthMmSchema = z.union([z.literal(58), z.literal(80)]);
+export const PrinterFaultModeSchema = z.enum([
+  "ok",
+  "unplugged",
+  "paper_out",
+  "offline",
+  "timeout",
+]);
+
+export const UpdatePrinterConfigRequestSchema = z.object({
+  profileId: PrinterProfileIdSchema.optional(),
+  transport: PrinterTransportKindSchema.optional(),
+  paperWidthMm: PaperWidthMmSchema.optional(),
+  renderMode: ReceiptRenderModeSchema.optional(),
+  language: ReceiptLanguageSchema.optional(),
+  copies: z.number().int().min(1).max(5).optional(),
+  autoPrintOnFinalize: z.boolean().optional(),
+  openDrawerOnCashSale: z.boolean().optional(),
+  usbDevicePath: z.string().max(200).optional(),
+  serialPortPath: z.string().max(120).optional(),
+  serialBaudRate: z.number().int().min(1200).max(115200).optional(),
+  lanHost: z.string().max(120).optional(),
+  lanPort: z.number().int().min(1).max(65535).optional(),
+  lanTimeoutMs: z.number().int().min(200).max(15000).optional(),
+  shopNameEn: z.string().trim().min(1).max(120).optional(),
+  shopNameUr: z.string().trim().max(120).optional(),
+  addressLine: z.string().trim().max(240).optional(),
+  phone: z.string().trim().max(40).optional(),
+  ntn: z.string().trim().max(40).optional(),
+  strn: z.string().trim().max(40).optional(),
+  footerEn: z.string().trim().max(240).optional(),
+  footerUr: z.string().trim().max(240).optional(),
+  fbrRequired: z.boolean().optional(),
+  fbrSandboxTest: z.boolean().optional(),
+  scannerMaxInterKeyMs: z.number().int().min(10).max(200).optional(),
+  scannerPrefix: z.string().max(16).optional(),
+  scannerSuffix: z.string().max(16).optional(),
+});
+
+export const TestPrintRequestSchema = z.object({
+  language: ReceiptLanguageSchema.optional(),
+});
+
+export const TestDrawerRequestSchema = z.object({
+  actorId: z.string().min(1),
+  reason: z.string().trim().min(1).max(200).default("Hardware diagnostic test"),
+});
+
+export const RetryPrintJobRequestSchema = z.object({
+  jobId: z.string().min(1),
+});
+
+export const ReprintSaleRequestSchema = z.object({
+  saleId: z.string().min(1),
+  actorId: z.string().min(1),
+  language: ReceiptLanguageSchema.optional(),
+});
+
+export const PreviewReceiptRequestSchema = z.object({
+  saleId: z.string().min(1).nullable().optional(),
+  language: ReceiptLanguageSchema.optional(),
+  paperWidthMm: PaperWidthMmSchema.optional(),
+});
+
+export const SetSimulatedPrinterFaultRequestSchema = z.object({
+  mode: PrinterFaultModeSchema,
+});
+
+export const TestScaleBarcodeRequestSchema = z.object({
+  barcode: z.string().trim().min(1).max(64),
+});
+
 export interface CatalogItemWire {
   readonly item: {
     readonly id: string;
@@ -250,6 +334,95 @@ export interface FinalizeBillResponseWire {
   readonly roundingPaisa: string;
   readonly totalPaisa: string;
   readonly idempotentReplay: boolean;
+  readonly printJobId?: string | null;
+  readonly printStatus?: "PRINTED" | "FAILED" | "QUEUED" | "SKIPPED";
+  readonly printError?: string | null;
+}
+
+export interface PrintJobWire {
+  readonly id: string;
+  readonly docType: "sale" | "z_report" | "x_report" | "test" | "label" | "customer_payment";
+  readonly docId: string;
+  readonly docNumber: string;
+  readonly renderMode: "raster" | "text";
+  readonly paperWidthMm: 58 | 80;
+  readonly copies: number;
+  readonly language: "en" | "ur" | "bilingual";
+  readonly openDrawer: boolean;
+  readonly status: "QUEUED" | "PRINTING" | "PRINTED" | "FAILED";
+  readonly attempts: number;
+  readonly lastErrorCode: string | null;
+  readonly lastError: string | null;
+  readonly printedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface PrintOutcomeWire {
+  readonly job: PrintJobWire;
+  readonly printed: boolean;
+  readonly errorCode: string | null;
+  readonly errorMessage: string | null;
+}
+
+export interface PrinterConfigWire {
+  readonly profileId:
+    "generic_80mm" | "generic_58mm" | "epson_tm_t82" | "xprinter_xp_80t" | "black_copper_bc85ac";
+  readonly transport: "fake" | "usb" | "serial" | "lan";
+  readonly paperWidthMm: 58 | 80;
+  readonly renderMode: "raster" | "text";
+  readonly language: "en" | "ur" | "bilingual";
+  readonly copies: number;
+  readonly autoPrintOnFinalize: boolean;
+  readonly openDrawerOnCashSale: boolean;
+  readonly usbDevicePath: string;
+  readonly serialPortPath: string;
+  readonly serialBaudRate: number;
+  readonly lanHost: string;
+  readonly lanPort: number;
+  readonly lanTimeoutMs: number;
+  readonly shopNameEn: string;
+  readonly shopNameUr: string;
+  readonly addressLine: string;
+  readonly phone: string;
+  readonly ntn: string;
+  readonly strn: string;
+  readonly footerEn: string;
+  readonly footerUr: string;
+  readonly fbrRequired: boolean;
+  readonly fbrSandboxTest: boolean;
+  readonly scannerMaxInterKeyMs: number;
+  readonly scannerPrefix: string;
+  readonly scannerSuffix: string;
+}
+
+export interface HardwareDiagnosticsStateWire {
+  readonly config: PrinterConfigWire;
+  readonly activeProfile: {
+    readonly id: string;
+    readonly displayName: string;
+    readonly paperWidthMm: 58 | 80;
+    readonly widthDots: number;
+    readonly textColumns: number;
+    readonly dpi: number;
+  };
+  readonly availableProfiles: readonly {
+    readonly id: PrinterConfigWire["profileId"];
+    readonly displayName: string;
+    readonly paperWidthMm: 58 | 80;
+    readonly widthDots: number;
+    readonly textColumns: number;
+  }[];
+  readonly probe: {
+    readonly transport: "fake" | "usb" | "serial" | "lan";
+    readonly target: string;
+    readonly online: boolean;
+    readonly faultMode: "ok" | "unplugged" | "paper_out" | "offline" | "timeout";
+    readonly message: string;
+  };
+  readonly printJobs: readonly PrintJobWire[];
+  readonly failedJobCount: number;
+  readonly fakeFaultMode: "ok" | "unplugged" | "paper_out" | "offline" | "timeout";
 }
 
 export interface TerminalBootstrapWire {
@@ -320,6 +493,31 @@ export interface TerminalApi {
   openNoSaleDrawer(
     input: z.infer<typeof DrawerAuditRequestSchema>,
   ): Promise<{ readonly auditId: string }>;
+  // Phase 1C Hardware & Print Queue channels
+  getHardwareState(): Promise<HardwareDiagnosticsStateWire>;
+  updatePrinterConfig(
+    patch: z.infer<typeof UpdatePrinterConfigRequestSchema>,
+  ): Promise<PrinterConfigWire>;
+  runTestPrint(input?: z.infer<typeof TestPrintRequestSchema>): Promise<PrintOutcomeWire>;
+  runDrawerTest(
+    input: z.infer<typeof TestDrawerRequestSchema>,
+  ): Promise<{ readonly kicked: boolean; readonly errorMessage: string | null }>;
+  listPrintJobs(): Promise<readonly PrintJobWire[]>;
+  retryPrintJob(jobId: string): Promise<PrintOutcomeWire>;
+  reprintSale(input: z.infer<typeof ReprintSaleRequestSchema>): Promise<PrintOutcomeWire>;
+  previewReceipt(
+    input?: z.infer<typeof PreviewReceiptRequestSchema>,
+  ): Promise<{ readonly html: string; readonly docNumber: string; readonly widthDots: number }>;
+  generateSupportBundle(): Promise<Record<string, unknown>>;
+  setSimulatedPrinterFault(
+    mode: z.infer<typeof PrinterFaultModeSchema>,
+  ): Promise<{ readonly mode: z.infer<typeof PrinterFaultModeSchema> }>;
+  testScaleBarcode(barcode: string): Promise<{
+    readonly matched: boolean;
+    readonly mode?: "weight" | "price";
+    readonly itemCode?: string;
+    readonly valueString?: string;
+  }>;
 }
 
 export const IPC_CHANNELS = {
@@ -338,6 +536,18 @@ export const IPC_CHANNELS = {
   finalizeBill: "checkout:finalizeBill",
   logPostPaymentLineVoid: "checkout:logPostPaymentLineVoid",
   openNoSaleDrawer: "checkout:openNoSaleDrawer",
+  // Phase 1C Hardware & Print Queue
+  getHardwareState: "hardware:getState",
+  updatePrinterConfig: "hardware:updateConfig",
+  runTestPrint: "hardware:testPrint",
+  runDrawerTest: "hardware:testDrawer",
+  listPrintJobs: "hardware:listPrintJobs",
+  retryPrintJob: "hardware:retryPrintJob",
+  reprintSale: "hardware:reprintSale",
+  previewReceipt: "hardware:previewReceipt",
+  generateSupportBundle: "hardware:supportBundle",
+  setSimulatedPrinterFault: "hardware:setSimulatedFault",
+  testScaleBarcode: "hardware:testScaleBarcode",
 } as const;
 
 export { IntegerStringSchema };
