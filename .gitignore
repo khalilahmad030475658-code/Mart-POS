@@ -1,0 +1,81 @@
+# ==============================================================================
+# Secrets, Keys & Credentials (NEVER COMMIT)
+# ==============================================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+*.der
+*.enc
+*secret*
+*credential*
+secrets/
+credentials/
+!docs/**
+!.agents/**
+fbr-credentials*
+service-account*.json
+sentry.properties
+.sentryclirc
+
+# ==============================================================================
+# Local Databases, WAL Files, Backups & Runtime Data
+# ==============================================================================
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+*.bak
+backups/
+data/
+tmp/
+temp/
+
+# ==============================================================================
+# Dependencies & Package Managers
+# ==============================================================================
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+
+# ==============================================================================
+# Build Outputs, Caches & Test Artifacts
+# ==============================================================================
+dist/
+build/
+out/
+.next/
+.turbo/
+release/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# ==============================================================================
+# Logs, OS & Editor Files
+# ==============================================================================
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
