@@ -45,6 +45,27 @@ export function createPreloadApi(ipcRenderer: ElectronPreloadBridge["ipcRenderer
     setSimulatedPrinterFault: (mode) =>
       ipcRenderer.invoke(IPC_CHANNELS.setSimulatedPrinterFault, { mode }),
     testScaleBarcode: (barcode) => ipcRenderer.invoke(IPC_CHANNELS.testScaleBarcode, { barcode }),
+    switchUserPin: (input) => ipcRenderer.invoke(IPC_CHANNELS.switchUserPin, input),
+    loginPassword: (input) => ipcRenderer.invoke(IPC_CHANNELS.loginPassword, input),
+    getUsersAndRoles: (actorId) => ipcRenderer.invoke(IPC_CHANNELS.getUsersAndRoles, { actorId }),
+    createRole: (input) => ipcRenderer.invoke(IPC_CHANNELS.createRole, input),
+    updateRolePermissions: (input) => ipcRenderer.invoke(IPC_CHANNELS.updateRolePermissions, input),
+    createUser: (input) => ipcRenderer.invoke(IPC_CHANNELS.createUser, input),
+    updateUser: (input) => ipcRenderer.invoke(IPC_CHANNELS.updateUser, input),
+    getShiftsDashboard: (actorId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.getShiftsDashboard, { actorId }),
+    openShift: (input) => ipcRenderer.invoke(IPC_CHANNELS.openShift, input),
+    recordCashMovement: (input) => ipcRenderer.invoke(IPC_CHANNELS.recordCashMovement, input),
+    generateXReport: (input) => ipcRenderer.invoke(IPC_CHANNELS.generateXReport, input),
+    blindCloseShift: (input) => ipcRenderer.invoke(IPC_CHANNELS.blindCloseShift, input),
+    printShiftReport: (input) => ipcRenderer.invoke(IPC_CHANNELS.printShiftReport, input),
+    closeBusinessDay: (input) => ipcRenderer.invoke(IPC_CHANNELS.closeBusinessDay, input),
+    runReport: (input) => ipcRenderer.invoke(IPC_CHANNELS.runReport, input),
+    exportReport: (input) => ipcRenderer.invoke(IPC_CHANNELS.exportReport, input),
+    listBackups: (actorId) => ipcRenderer.invoke(IPC_CHANNELS.listBackups, { actorId }),
+    createBackup: (input) => ipcRenderer.invoke(IPC_CHANNELS.createBackup, input),
+    verifyBackupDrill: (input) => ipcRenderer.invoke(IPC_CHANNELS.verifyBackupDrill, input),
+    exportFullShopData: (input) => ipcRenderer.invoke(IPC_CHANNELS.exportFullShopData, input),
   };
 }
 

@@ -52,7 +52,7 @@ export interface CartLine {
   readonly priceOverrideReason: string | null;
 }
 
-export type TerminalViewId = "checkout" | "hardware";
+export type TerminalViewId = "checkout" | "shifts" | "reports" | "users" | "backup" | "hardware";
 
 export interface LastFinalizedBanner {
   readonly saleId: string;
@@ -87,7 +87,8 @@ export type ActiveModal =
   | { readonly kind: "void_line_reason"; readonly lineId: string }
   | { readonly kind: "drawer_approval" }
   | { readonly kind: "status_connectivity" }
-  | { readonly kind: "status_fbr" };
+  | { readonly kind: "status_fbr" }
+  | { readonly kind: "switch_user" };
 
 export interface CheckoutBannerMessage {
   readonly tone: "info" | "success" | "warning" | "danger";
@@ -432,7 +433,9 @@ export const useCheckoutStore = create<CheckoutState>((set, get) => ({
   soundVolume: 0.2,
 
   async initialize() {
-    set({ loading: true });
+    if (!get().bootstrap) {
+      set({ loading: true });
+    }
     const api = getTerminalApi();
     const [boot, quickItems] = await Promise.all([
       api.bootstrap(),

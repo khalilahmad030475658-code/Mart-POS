@@ -86,5 +86,26 @@ export function getTerminalApi(): TerminalApi {
     setSimulatedPrinterFault: (mode) =>
       invokeLoopbackRpc(IPC_CHANNELS.setSimulatedPrinterFault, { mode }),
     testScaleBarcode: (barcode) => invokeLoopbackRpc(IPC_CHANNELS.testScaleBarcode, { barcode }),
+    switchUserPin: (input) => invokeLoopbackRpc(IPC_CHANNELS.switchUserPin, input),
+    loginPassword: (input) => invokeLoopbackRpc(IPC_CHANNELS.loginPassword, input),
+    getUsersAndRoles: (actorId) => invokeLoopbackRpc(IPC_CHANNELS.getUsersAndRoles, { actorId }),
+    createRole: (input) => invokeLoopbackRpc(IPC_CHANNELS.createRole, input),
+    updateRolePermissions: (input) => invokeLoopbackRpc(IPC_CHANNELS.updateRolePermissions, input),
+    createUser: (input) => invokeLoopbackRpc(IPC_CHANNELS.createUser, input),
+    updateUser: (input) => invokeLoopbackRpc(IPC_CHANNELS.updateUser, input),
+    getShiftsDashboard: (actorId) =>
+      invokeLoopbackRpc(IPC_CHANNELS.getShiftsDashboard, { actorId }),
+    openShift: (input) => invokeLoopbackRpc(IPC_CHANNELS.openShift, input),
+    recordCashMovement: (input) => invokeLoopbackRpc(IPC_CHANNELS.recordCashMovement, input),
+    generateXReport: (input) => invokeLoopbackRpc(IPC_CHANNELS.generateXReport, input),
+    blindCloseShift: (input) => invokeLoopbackRpc(IPC_CHANNELS.blindCloseShift, input),
+    printShiftReport: (input) => invokeLoopbackRpc(IPC_CHANNELS.printShiftReport, input),
+    closeBusinessDay: (input) => invokeLoopbackRpc(IPC_CHANNELS.closeBusinessDay, input),
+    runReport: (input) => invokeLoopbackRpc(IPC_CHANNELS.runReport, input),
+    exportReport: (input) => invokeLoopbackRpc(IPC_CHANNELS.exportReport, input),
+    listBackups: (actorId) => invokeLoopbackRpc(IPC_CHANNELS.listBackups, { actorId }),
+    createBackup: (input) => invokeLoopbackRpc(IPC_CHANNELS.createBackup, input),
+    verifyBackupDrill: (input) => invokeLoopbackRpc(IPC_CHANNELS.verifyBackupDrill, input),
+    exportFullShopData: (input) => invokeLoopbackRpc(IPC_CHANNELS.exportFullShopData, input),
   };
 }

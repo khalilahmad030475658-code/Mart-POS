@@ -1058,3 +1058,37 @@ body,
   font-size: 11px;
   margin-block-start: 2px;
 }
+
+/* Phase 1D & Phase 2 back-office layout helpers */
+.bo-single-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.bo-filter-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.7fr) minmax(140px, 0.7fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.bo-denom-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.bo-perm-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-block-size: 460px;
+  overflow: auto;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-control);
+}

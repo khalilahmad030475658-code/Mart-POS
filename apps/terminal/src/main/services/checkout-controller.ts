@@ -23,25 +23,42 @@ import {
   type ScaleBarcodeConfig,
 } from "../../renderer/lib/scanner.js";
 import {
+  ActorOnlyRequestSchema,
   bigintFromWire,
   bigintToWire,
+  BlindCloseShiftRequestSchema,
+  CloseBusinessDayRequestSchema,
+  CreateBackupRequestSchema,
+  CreateRoleRequestSchema,
+  CreateUserRequestSchema,
   DrawerAuditRequestSchema,
   DraftIdRequestSchema,
+  ExportFullDataRequestSchema,
+  ExportReportRequestSchema,
   FinalizeBillRequestSchema,
+  LoginPasswordRequestSchema,
   LookupBarcodeRequestSchema,
+  OpenShiftRequestSchema,
   PreviewReceiptRequestSchema,
+  PrintShiftReportRequestSchema,
   QuickAddItemRequestSchema,
   QuickTabRequestSchema,
+  RecordCashMovementRequestSchema,
   ReprintSaleRequestSchema,
   RetryPrintJobRequestSchema,
+  RunReportRequestSchema,
   SaveDraftRequestSchema,
   SearchCustomersRequestSchema,
   SearchItemsRequestSchema,
   SetSimulatedPrinterFaultRequestSchema,
+  SwitchUserPinRequestSchema,
   TestDrawerRequestSchema,
   TestPrintRequestSchema,
   TestScaleBarcodeRequestSchema,
   UpdatePrinterConfigRequestSchema,
+  UpdateRolePermissionsRequestSchema,
+  UpdateUserRequestSchema,
+  VerifyBackupDrillRequestSchema,
   VerifyManagerApprovalRequestSchema,
   VoidLineAuditRequestSchema,
   type CatalogItemWire,
@@ -50,6 +67,7 @@ import {
   type HeldBillSummaryWire,
   type HydratedDraftWire,
   type LookupBarcodeResponseWire,
+  type ShiftReportWire,
   type TerminalBootstrapWire,
 } from "../../shared/ipc.js";
 import {
@@ -60,6 +78,7 @@ import {
 } from "../hardware/index.js";
 import { AuditService } from "./audit-service.js";
 import { AuthService } from "./auth-service.js";
+import { BackupService } from "./backup-service.js";
 import {
   CatalogService,
   type BarcodeLookupResult,
@@ -67,8 +86,15 @@ import {
   type QuickTabKind,
 } from "./catalog-service.js";
 import { CustomerService, type CustomerSummary } from "./customer-service.js";
+import { ALL_PERMISSIONS } from "./permissions.js";
+import { ReportsService } from "./reports-service.js";
 import { SalesService, type FinalizedBillResult } from "./sales-service.js";
-import { ShiftService } from "./shift-service.js";
+import {
+  buildShiftReportReceiptDocument,
+  DEFAULT_VARIANCE_THRESHOLD_PAISA,
+  ShiftService,
+  type ShiftReportSummary,
+} from "./shift-service.js";
 import { StockService } from "./stock-service.js";
 import type { FinalizeBillInput } from "@mart-pos/schemas";
 
@@ -250,6 +276,42 @@ function toHeldSummaryWire(h: HeldBillSummary): HeldBillSummaryWire {
   };
 }
 
+function toShiftReportWire(r: ShiftReportSummary): ShiftReportWire {
+  return {
+    reportId: r.reportId,
+    reportKind: r.reportKind,
+    zNumber: r.zNumber,
+    shiftId: r.shiftId,
+    terminalCode: r.terminalCode,
+    businessDate: r.businessDate,
+    cashierId: r.cashierId,
+    cashierName: r.cashierName,
+    approvedBy: r.approvedBy,
+    openedAt: r.openedAt,
+    closedAt: r.closedAt,
+    openingFloatPaisa: bigintToWire(r.openingFloatPaisa),
+    cashSalesPaisa: bigintToWire(r.cashSalesPaisa),
+    cardSalesPaisa: bigintToWire(r.cardSalesPaisa),
+    walletSalesPaisa: bigintToWire(r.walletSalesPaisa),
+    creditSalesPaisa: bigintToWire(r.creditSalesPaisa),
+    otherSalesPaisa: bigintToWire(r.otherSalesPaisa),
+    grossSalesPaisa: bigintToWire(r.grossSalesPaisa),
+    discountTotalPaisa: bigintToWire(r.discountTotalPaisa),
+    taxTotalPaisa: bigintToWire(r.taxTotalPaisa),
+    returnsTotalPaisa: bigintToWire(r.returnsTotalPaisa),
+    netSalesPaisa: bigintToWire(r.netSalesPaisa),
+    cashInPaisa: bigintToWire(r.cashInPaisa),
+    cashOutPaisa: bigintToWire(r.cashOutPaisa),
+    expectedCashPaisa: bigintToWire(r.expectedCashPaisa),
+    countedCashPaisa: r.countedCashPaisa !== null ? bigintToWire(r.countedCashPaisa) : null,
+    variancePaisa: r.variancePaisa !== null ? bigintToWire(r.variancePaisa) : null,
+    denominations: r.denominations,
+    saleCount: r.saleCount,
+    note: r.note,
+    reportHash: r.reportHash,
+  };
+}
+
 export class CheckoutController {
   public readonly audit: AuditService;
   public readonly auth: AuthService;
@@ -258,9 +320,12 @@ export class CheckoutController {
   public readonly stock: StockService;
   public readonly shifts: ShiftService;
   public readonly sales: SalesService;
+  public readonly reports: ReportsService;
+  public readonly backups: BackupService;
   public readonly fakePrinter: FakePrinter;
   public readonly printQueue: PrintQueueService;
   public readonly hardware: HardwareDiagnosticsService;
+  private activeSessionUserId: string | null = null;
 
   public constructor(
     public readonly conn: LocalDatabaseConnection,
@@ -285,6 +350,8 @@ export class CheckoutController {
       branchId,
       terminalCode,
     );
+    this.reports = new ReportsService(conn, clock, this.sales, tenantId, branchId);
+    this.backups = new BackupService(conn, clock, this.audit, this.reports, tenantId, branchId);
     this.fakePrinter = fakePrinter ?? new FakePrinter();
     let diagRef: HardwareDiagnosticsService | null = null;
     this.printQueue = new PrintQueueService(
@@ -334,29 +401,13 @@ export class CheckoutController {
 
     let catStaplesId = "";
     conn.runInTransaction(() => {
-      const cashierRole = ctrl.auth.createRole("Cashier", [
-        "sell",
-        "hold",
-        "open_shift",
-        "close_shift",
-        "discount_line",
-        "discount_bill",
-      ]);
-      const managerRole = ctrl.auth.createRole("Manager", [
-        "sell",
-        "hold",
-        "open_shift",
-        "close_shift",
-        "discount_line",
-        "discount_bill",
-        "discount_unlimited",
-        "edit_items",
-        "change_prices",
-        "price_override",
-        "void_line",
-        "credit_override",
-        "no_sale_drawer_open",
-      ]);
+      const roles = ctrl.auth.ensureBuiltinRoles();
+      const cashierRole = roles["Cashier"];
+      const managerRole = roles["Manager"];
+      const ownerRole = roles["Owner"];
+      if (!cashierRole || !managerRole || !ownerRole) {
+        throw new DomainError("ROLE_BOOTSTRAP_FAILED", "Built-in roles could not be created.");
+      }
 
       const cashier = ctrl.auth.createUser({
         name: "Ali Raza",
@@ -368,7 +419,15 @@ export class CheckoutController {
         name: "Tariq Mahmood",
         login: "manager",
         pin: "9999",
+        password: "ManagerPassword123",
         roleId: managerRole.id,
+      });
+      ctrl.auth.createUser({
+        name: "Haji Muhammad Usman",
+        login: "owner",
+        pin: "0000",
+        password: "OwnerPassword123",
+        roleId: ownerRole.id,
       });
 
       ctrl.shifts.openShift({ cashierId: cashier.id, openingFloatPaisa: 500_000n });
@@ -939,8 +998,32 @@ export class CheckoutController {
         }
       | undefined;
 
-    if (!shiftRow) {
-      throw new DomainError("SHIFT_NOT_OPEN", "Open a cashier shift before using checkout.");
+    const activeUserSession = this.activeSessionUserId
+      ? this.auth.getUserSessionById(this.activeSessionUserId)
+      : undefined;
+
+    let effectiveUser = activeUserSession;
+    if (!effectiveUser && shiftRow) {
+      effectiveUser = {
+        userId: shiftRow.cashier_id,
+        name: shiftRow.name,
+        login: shiftRow.login,
+        roleId: "",
+        permissions: this.auth.getUserPermissions(shiftRow.cashier_id),
+      };
+    }
+    if (!effectiveUser) {
+      const firstActive = this.auth.listUsers().find((u) => u.active);
+      if (!firstActive) {
+        throw new DomainError("NO_ACTIVE_USERS", "Create a shop user before starting checkout.");
+      }
+      effectiveUser = {
+        userId: firstActive.id,
+        name: firstActive.name,
+        login: firstActive.login,
+        roleId: firstActive.roleId,
+        permissions: this.auth.getUserPermissions(firstActive.id),
+      };
     }
 
     const outboxRow = this.conn.raw
@@ -975,16 +1058,22 @@ export class CheckoutController {
       terminalCode: this.terminalCode,
       businessDate: this.clock.todayBusinessDate(),
       cashier: {
-        userId: shiftRow.cashier_id,
-        name: shiftRow.name,
-        login: shiftRow.login,
-        permissions: this.auth.getUserPermissions(shiftRow.cashier_id),
+        userId: effectiveUser.userId,
+        name: effectiveUser.name,
+        login: effectiveUser.login,
+        permissions: effectiveUser.permissions,
       },
-      shift: {
-        id: shiftRow.id,
-        openedAt: shiftRow.opened_at,
-        openingFloatPaisa: bigintToWire(toBigIntValue(shiftRow.opening_float_paisa)),
-      },
+      shift: shiftRow
+        ? {
+            id: shiftRow.id,
+            openedAt: shiftRow.opened_at,
+            openingFloatPaisa: bigintToWire(toBigIntValue(shiftRow.opening_float_paisa)),
+          }
+        : {
+            id: "",
+            openedAt: this.clock.nowUtcIso(),
+            openingFloatPaisa: "0",
+          },
       taxCodes: taxCodes.map((tc) => ({
         code: tc.code,
         label: tc.label,
@@ -1797,6 +1886,372 @@ export class CheckoutController {
             parsed.mode === "weight"
               ? `${formatQtyPlain(parsed.weightMilli)} kg`
               : formatPkr(Money.fromPaisa(parsed.totalPricePaisa)),
+        };
+      }
+
+      // Phase 1D: Users, RBAC, Shifts, Reports, Encrypted Backup & Restore (with strict RBAC enforcement)
+      case "auth:switchUserPin": {
+        const req = SwitchUserPinRequestSchema.parse(rawPayload);
+        const session = this.auth.loginWithPin(req.login, req.pin);
+        this.activeSessionUserId = session.userId;
+        this.audit.record({
+          actorId: session.userId,
+          action: "USER_PIN_SWITCH",
+          entity: "user",
+          entityId: session.userId,
+        });
+        return session;
+      }
+
+      case "auth:loginPassword": {
+        const req = LoginPasswordRequestSchema.parse(rawPayload);
+        const session = this.auth.loginWithPassword(req.login, req.password);
+        this.activeSessionUserId = session.userId;
+        return session;
+      }
+
+      case "admin:getUsersAndRoles": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        if (
+          !this.auth.hasPermission(req.actorId, "manage_users") &&
+          !this.auth.hasPermission(req.actorId, "manage_roles")
+        ) {
+          this.auth.requirePermission(req.actorId, "manage_users", "admin_users", this.tenantId);
+        }
+        const auditRows = this.conn.raw
+          .prepare(
+            `SELECT id, action, entity, actor_id, approver_id, reason, created_at
+             FROM audit_log
+             WHERE tenant_id = ?
+             ORDER BY created_at DESC
+             LIMIT 40`,
+          )
+          .all(this.tenantId) as {
+          id: string;
+          action: string;
+          entity: string;
+          actor_id: string;
+          approver_id: string | null;
+          reason: string | null;
+          created_at: string;
+        }[];
+        return {
+          permissionsCatalog: ALL_PERMISSIONS,
+          roles: this.auth.listRoles(),
+          users: this.auth.listUsers(),
+          recentAudit: auditRows.map((a) => ({
+            id: a.id,
+            action: a.action,
+            entity: a.entity,
+            actorId: a.actor_id,
+            approverId: a.approver_id,
+            reason: a.reason,
+            createdAt: a.created_at,
+          })),
+        };
+      }
+
+      case "admin:createRole": {
+        const req = CreateRoleRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_roles", "role", req.name);
+        const created = this.auth.createRole(req.name, req.permissions);
+        this.audit.record({
+          actorId: req.actorId,
+          action: "ROLE_CREATED",
+          entity: "role",
+          entityId: created.id,
+          after: { name: created.name, permissions: created.permissions },
+        });
+        return created;
+      }
+
+      case "admin:updateRolePermissions": {
+        const req = UpdateRolePermissionsRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_roles", "role", req.roleId);
+        return this.auth.updateRolePermissions(req.roleId, req.permissions, req.actorId);
+      }
+
+      case "admin:createUser": {
+        const req = CreateUserRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_users", "user", req.login);
+        const created = this.auth.createUser({
+          name: req.name,
+          login: req.login,
+          pin: req.pin,
+          roleId: req.roleId,
+          ...(req.password ? { password: req.password } : {}),
+        });
+        this.audit.record({
+          actorId: req.actorId,
+          action: "USER_CREATED",
+          entity: "user",
+          entityId: created.id,
+          after: { name: created.name, login: created.login, roleId: created.roleId },
+        });
+        return created;
+      }
+
+      case "admin:updateUser": {
+        const req = UpdateUserRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_users", "user", req.userId);
+        this.auth.updateUser(
+          req.userId,
+          {
+            ...(req.name !== undefined ? { name: req.name } : {}),
+            ...(req.roleId !== undefined ? { roleId: req.roleId } : {}),
+            ...(req.active !== undefined ? { active: req.active } : {}),
+            ...(req.pin !== undefined ? { pin: req.pin } : {}),
+            ...(req.password !== undefined ? { password: req.password } : {}),
+          },
+          req.actorId,
+        );
+        return { ok: true };
+      }
+
+      case "shifts:getDashboard": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        if (
+          !this.auth.hasPermission(req.actorId, "open_shift") &&
+          !this.auth.hasPermission(req.actorId, "close_shift") &&
+          !this.auth.hasPermission(req.actorId, "view_z_report")
+        ) {
+          this.auth.requirePermission(req.actorId, "close_shift", "shift", this.terminalCode);
+        }
+        const active = this.shifts.getActiveShift();
+        const movements = active ? this.shifts.listCashMovements(active.id) : [];
+        const zReports = this.auth.hasPermission(req.actorId, "view_z_report")
+          ? this.shifts.listZReports(25).map(toShiftReportWire)
+          : [];
+        const closedDays = this.shifts.listBusinessDayClosures(20);
+        return {
+          activeShift: active
+            ? {
+                id: active.id,
+                cashierId: active.cashierId,
+                cashierName: active.cashierName,
+                businessDate: active.businessDate,
+                openedAt: active.openedAt,
+                openingFloatPaisa: bigintToWire(active.openingFloatPaisa),
+              }
+            : null,
+          cashMovements: movements.map((m) => ({
+            id: m.id,
+            kind: m.kind,
+            amountPaisa: bigintToWire(m.amountPaisa),
+            reason: m.reason,
+            approvedBy: m.approvedBy,
+            createdAt: m.createdAt,
+          })),
+          zReports,
+          closedDays: closedDays.map((d) => ({
+            id: d.id,
+            businessDate: d.businessDate,
+            closedBy: d.closedBy,
+            zReportCount: d.zReportCount,
+            totalSalesPaisa: bigintToWire(d.totalSalesPaisa),
+            note: d.note,
+            createdAt: d.createdAt,
+          })),
+          varianceThresholdPaisa: bigintToWire(DEFAULT_VARIANCE_THRESHOLD_PAISA),
+        };
+      }
+
+      case "shifts:openShift": {
+        const req = OpenShiftRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "open_shift", "shift", this.terminalCode);
+        const shift = this.shifts.openShift({
+          cashierId: req.actorId,
+          openingFloatPaisa: bigintFromWire(req.openingFloatPaisa),
+        });
+        return { shiftId: shift.id };
+      }
+
+      case "shifts:recordCashMovement": {
+        const req = RecordCashMovementRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "cash_in_out", "shift", req.shiftId);
+        const id = this.shifts.recordCashMovement({
+          shiftId: req.shiftId,
+          kind: req.kind,
+          amountPaisa: bigintFromWire(req.amountPaisa),
+          reason: req.reason,
+          approvedBy: req.actorId,
+        });
+        return { id };
+      }
+
+      case "shifts:generateXReport": {
+        const req = PrintShiftReportRequestSchema.pick({ actorId: true, shiftId: true }).parse(
+          rawPayload,
+        );
+        this.auth.requirePermission(req.actorId, "view_x_report", "shift", req.shiftId);
+        return toShiftReportWire(this.shifts.generateXReport(req.shiftId));
+      }
+
+      case "shifts:blindCloseShift": {
+        const req = BlindCloseShiftRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "close_shift", "shift", req.shiftId);
+        const zReport = this.shifts.closeShiftWithBlindCount(
+          {
+            shiftId: req.shiftId,
+            cashierId: req.actorId,
+            ...(req.denominations ? { denominations: req.denominations } : {}),
+            ...(req.countedCashPaisa !== undefined
+              ? { countedCashPaisa: bigintFromWire(req.countedCashPaisa) }
+              : {}),
+            ...(req.note !== undefined ? { note: req.note } : {}),
+            managerApproval: req.managerApproval,
+          },
+          this.auth,
+        );
+
+        let backupCreated = false;
+        if (req.createBackup) {
+          try {
+            this.backups.createBackup({
+              actorId: req.actorId,
+              triggerKind: "shift_close",
+              retentionTier: "daily",
+            });
+            backupCreated = true;
+          } catch {
+            // Backup failure never reverses a closed Z report
+          }
+        }
+
+        if (req.printZReport) {
+          try {
+            const doc = buildShiftReportReceiptDocument(
+              zReport,
+              this.hardware.getPrinterConfig(),
+              this.clock.nowUtcIso(),
+            );
+            const job = this.printQueue.enqueueDocument(doc, { openDrawer: false, copies: 1 });
+            await this.printQueue.processJob(job.id);
+          } catch {
+            // Print failure never reverses a closed Z report
+          }
+        }
+
+        return { zReport: toShiftReportWire(zReport), backupCreated };
+      }
+
+      case "shifts:printReport": {
+        const req = PrintShiftReportRequestSchema.parse(rawPayload);
+        const perm = req.kind === "Z" ? "view_z_report" : "view_x_report";
+        this.auth.requirePermission(req.actorId, perm, "shift", req.shiftId);
+        const report =
+          req.kind === "Z"
+            ? this.shifts.listZReports(50).find((z) => z.shiftId === req.shiftId)
+            : this.shifts.generateXReport(req.shiftId);
+        if (!report) {
+          throw new DomainError("SHIFT_REPORT_NOT_FOUND", "Shift report was not found.");
+        }
+        const doc = buildShiftReportReceiptDocument(
+          report,
+          this.hardware.getPrinterConfig(),
+          this.clock.nowUtcIso(),
+        );
+        const job = this.printQueue.enqueueDocument(doc, { openDrawer: false, copies: 1 });
+        return this.printQueue.processJob(job.id);
+      }
+
+      case "shifts:closeBusinessDay": {
+        const req = CloseBusinessDayRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(
+          req.actorId,
+          "close_business_day",
+          "business_day",
+          req.businessDate,
+        );
+        const closed = this.shifts.closeBusinessDay({
+          actorId: req.actorId,
+          businessDate: req.businessDate,
+          ...(req.note !== undefined ? { note: req.note } : {}),
+        });
+        return {
+          id: closed.id,
+          businessDate: closed.businessDate,
+          zReportCount: closed.zReportCount,
+          totalSalesPaisa: bigintToWire(closed.totalSalesPaisa),
+        };
+      }
+
+      case "reports:run": {
+        const req = RunReportRequestSchema.parse(rawPayload);
+        const perm = this.reports.getRequiredPermission(req.reportId);
+        this.auth.requirePermission(req.actorId, perm, "report", req.reportId);
+        const result = this.reports.runReport({
+          reportId: req.reportId,
+          ...(req.fromDate ? { fromDate: req.fromDate } : {}),
+          ...(req.toDate ? { toDate: req.toDate } : {}),
+          ...(req.cashierId !== undefined ? { cashierId: req.cashierId } : {}),
+        });
+        return {
+          ...result,
+          primaryTotalPaisa: bigintToWire(result.primaryTotalPaisa),
+          secondaryTotalPaisa: bigintToWire(result.secondaryTotalPaisa),
+        };
+      }
+
+      case "reports:export": {
+        const req = ExportReportRequestSchema.parse(rawPayload);
+        const viewPerm = this.reports.getRequiredPermission(req.reportId);
+        this.auth.requirePermission(req.actorId, viewPerm, "report", req.reportId);
+        this.auth.requirePermission(req.actorId, "export_reports", "report", req.reportId);
+        const exported = this.reports.exportReport(
+          {
+            reportId: req.reportId,
+            ...(req.fromDate ? { fromDate: req.fromDate } : {}),
+            ...(req.toDate ? { toDate: req.toDate } : {}),
+            ...(req.cashierId !== undefined ? { cashierId: req.cashierId } : {}),
+          },
+          req.format,
+        );
+        return {
+          filename: exported.filename,
+          mimeType: exported.mimeType,
+          contentBase64: exported.contentBase64,
+        };
+      }
+
+      case "backup:list": {
+        const req = ActorOnlyRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_backups", "backup", this.tenantId);
+        return {
+          backupDir: this.backups.getBackupDir(),
+          backups: this.backups.listBackups(30),
+        };
+      }
+
+      case "backup:create": {
+        const req = CreateBackupRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_backups", "backup", this.tenantId);
+        return this.backups.createBackup({
+          actorId: req.actorId,
+          triggerKind: "manual",
+          retentionTier: req.retentionTier,
+        });
+      }
+
+      case "backup:verifyDrill": {
+        const req = VerifyBackupDrillRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "manage_backups", "backup", req.backupId);
+        return this.backups.verifyBackupRestoreDrill(req.backupId, req.actorId);
+      }
+
+      case "backup:exportFullData": {
+        const req = ExportFullDataRequestSchema.parse(rawPayload);
+        this.auth.requirePermission(req.actorId, "export_full_data", "tenant", this.tenantId);
+        const exported = this.backups.exportFullShopData({
+          actorId: req.actorId,
+          licenseState: req.licenseState,
+        });
+        return {
+          filename: exported.filename,
+          fileCount: exported.fileCount,
+          sizeBytes: exported.sizeBytes,
+          zipBase64: exported.zipBase64,
+          licenseState: exported.licenseState,
         };
       }
 

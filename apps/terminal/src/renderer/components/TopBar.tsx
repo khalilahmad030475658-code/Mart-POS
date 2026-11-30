@@ -12,6 +12,7 @@ export interface TopBarProps {
   readonly theme: ThemeName;
   readonly t: Translator;
   readonly onSelectView: (view: TerminalViewId) => void;
+  readonly onSwitchUser: () => void;
   readonly onToggleLocale: () => void;
   readonly onToggleTheme: () => void;
   readonly onOpenConnectivity: () => void;
@@ -25,11 +26,22 @@ export const TopBar = memo(function TopBar({
   theme,
   t,
   onSelectView,
+  onSwitchUser,
   onToggleLocale,
   onToggleTheme,
   onOpenConnectivity,
   onOpenFbr,
 }: TopBarProps): JSX.Element {
+  const perms = new Set(bootstrap.cashier.permissions);
+  const canViewReports =
+    perms.has("view_sales_reports") ||
+    perms.has("view_inventory_reports") ||
+    perms.has("view_finance_reports") ||
+    perms.has("view_compliance_reports") ||
+    perms.has("view_control_reports");
+  const canManageUsers = perms.has("manage_users") || perms.has("manage_roles");
+  const canManageBackups = perms.has("manage_backups") || perms.has("export_full_data");
+  const canHardware = perms.has("configure_hardware") || perms.has("sell");
   const shiftTime = formatShiftTime(bootstrap.shift.openedAt, "24h");
   const connectivityLabel =
     bootstrap.status.connectivity === "Online"
@@ -79,13 +91,52 @@ export const TopBar = memo(function TopBar({
             {t("nav.checkout")}
           </Button>
           <Button
-            variant={activeView === "hardware" ? "primary" : "secondary"}
-            data-testid="nav-hardware"
-            onClick={() => onSelectView("hardware")}
+            variant={activeView === "shifts" ? "primary" : "secondary"}
+            data-testid="nav-shifts"
+            onClick={() => onSelectView("shifts")}
           >
-            {t("nav.hardware")}
+            {t("nav.shifts")}
           </Button>
+          {canViewReports ? (
+            <Button
+              variant={activeView === "reports" ? "primary" : "secondary"}
+              data-testid="nav-reports"
+              onClick={() => onSelectView("reports")}
+            >
+              {t("nav.reports")}
+            </Button>
+          ) : null}
+          {canManageUsers ? (
+            <Button
+              variant={activeView === "users" ? "primary" : "secondary"}
+              data-testid="nav-users"
+              onClick={() => onSelectView("users")}
+            >
+              {t("nav.users")}
+            </Button>
+          ) : null}
+          {canManageBackups ? (
+            <Button
+              variant={activeView === "backup" ? "primary" : "secondary"}
+              data-testid="nav-backup"
+              onClick={() => onSelectView("backup")}
+            >
+              {t("nav.backup")}
+            </Button>
+          ) : null}
+          {canHardware ? (
+            <Button
+              variant={activeView === "hardware" ? "primary" : "secondary"}
+              data-testid="nav-hardware"
+              onClick={() => onSelectView("hardware")}
+            >
+              {t("nav.hardware")}
+            </Button>
+          ) : null}
         </nav>
+        <Button variant="secondary" data-testid="switch-user-btn" onClick={onSwitchUser}>
+          {t("nav.switchUser")}
+        </Button>
         <Button
           variant="secondary"
           shortcut="Alt+L"

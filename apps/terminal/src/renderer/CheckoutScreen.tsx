@@ -14,6 +14,7 @@ import { bigintFromWire, type CatalogItemWire } from "../shared/ipc.js";
 import { ApiClientError, getTerminalApi } from "./lib/api-client.js";
 import { playFeedbackTone } from "./lib/audio.js";
 import { exceedsQuantityGuard, HidScannerDetector, parseScanInput } from "./lib/scanner.js";
+import { BackupRestoreView } from "./components/BackupRestoreView.js";
 import { BillPane } from "./components/BillPane.js";
 import {
   CustomerDialog,
@@ -31,8 +32,12 @@ import { FunctionKeyBar } from "./components/FunctionKeyBar.js";
 import { HardwareDiagnosticsView } from "./components/HardwareDiagnosticsView.js";
 import { PaymentDialog } from "./components/PaymentDialog.js";
 import { QuickAddItemDialog } from "./components/QuickAddItemDialog.js";
+import { ReportsView } from "./components/ReportsView.js";
 import { ScanAndCatalogPane } from "./components/ScanAndCatalogPane.js";
+import { ShiftsView } from "./components/ShiftsView.js";
 import { TopBar } from "./components/TopBar.js";
+import { UsersRolesView } from "./components/UsersRolesView.js";
+import { UserSwitchDialog } from "./components/UserSwitchDialog.js";
 import {
   cancelPendingDraftSave,
   computeCartTotals,
@@ -721,6 +726,7 @@ export function CheckoutScreen(): JSX.Element {
         theme={theme}
         t={t}
         onSelectView={store.setActiveView}
+        onSwitchUser={() => store.setActiveModal({ kind: "switch_user" })}
         onToggleLocale={store.toggleLocale}
         onToggleTheme={store.toggleTheme}
         onOpenConnectivity={handleOpenConnectivity}
@@ -773,6 +779,21 @@ export function CheckoutScreen(): JSX.Element {
 
       {activeView === "hardware" ? (
         <HardwareDiagnosticsView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "shifts" ? (
+        <ShiftsView
+          bootstrap={bootstrap}
+          t={t}
+          onNotify={store.showToast}
+          onRefreshBootstrap={async () => {
+            await store.initialize();
+          }}
+        />
+      ) : activeView === "reports" ? (
+        <ReportsView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "users" ? (
+        <UsersRolesView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
+      ) : activeView === "backup" ? (
+        <BackupRestoreView bootstrap={bootstrap} t={t} onNotify={store.showToast} />
       ) : (
         <div className="chk-workspace">
           <ScanAndCatalogPane
@@ -1077,6 +1098,19 @@ export function CheckoutScreen(): JSX.Element {
           })}
           cancelLabel={t("action.close")}
           onClose={handleCloseModal}
+        />
+      ) : null}
+
+      {activeModal?.kind === "switch_user" ? (
+        <UserSwitchDialog
+          open
+          t={t}
+          onClose={handleCloseModal}
+          onSwitched={(name) => {
+            store.setActiveView("checkout");
+            store.showToast(t("auth.switchedToast", { name }));
+            void store.initialize();
+          }}
         />
       ) : null}
     </div>

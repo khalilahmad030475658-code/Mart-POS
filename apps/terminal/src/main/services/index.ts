@@ -42,5 +42,33 @@ export {
   type FinalizeFaultStep,
 } from "./sales-service.js";
 export { seedPakistaniMart, type SeedPakistaniMartOptions, type SeedSummary } from "./seed-mart.js";
-export { ShiftService, type ShiftRecord } from "./shift-service.js";
+export {
+  BackupService,
+  type BackupRunRecord,
+  type FullShopExportResult,
+  type RestoreDrillResult,
+  type RestoreResult,
+} from "./backup-service.js";
+export { ALL_PERMISSIONS, ALL_PERMISSION_KEYS, BUILTIN_ROLE_PERMISSIONS } from "./permissions.js";
+export {
+  REPORT_CATALOG,
+  ReportsService,
+  type ReportCatalogEntry,
+  type ReportGroup,
+  type ReportId,
+  type ReportQueryInput,
+  type ReportResult,
+} from "./reports-service.js";
+export {
+  buildShiftReportReceiptDocument,
+  computeDenominationsTotalPaisa,
+  DEFAULT_VARIANCE_THRESHOLD_PAISA,
+  PKR_DENOMINATIONS_PAISA,
+  ShiftService,
+  type BlindCloseShiftInput,
+  type BusinessDayClosureRecord,
+  type ShiftCashMovementRecord,
+  type ShiftRecord,
+  type ShiftReportSummary,
+} from "./shift-service.js";
 export { StockService, type StockReconciliationMismatch } from "./stock-service.js";

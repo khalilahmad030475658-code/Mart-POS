@@ -230,6 +230,138 @@ export const TestScaleBarcodeRequestSchema = z.object({
   barcode: z.string().trim().min(1).max(64),
 });
 
+// Phase 1D: Users, RBAC, Shifts, Reports, Encrypted Backup & Restore Schemas
+export const SwitchUserPinRequestSchema = z.object({
+  login: z.string().trim().min(1).max(64),
+  pin: z.string().regex(/^\d{4,8}$/),
+});
+
+export const LoginPasswordRequestSchema = z.object({
+  login: z.string().trim().min(1).max(64),
+  password: z.string().min(1).max(128),
+});
+
+export const CreateRoleRequestSchema = z.object({
+  actorId: z.string().min(1),
+  name: z.string().trim().min(1).max(64),
+  permissions: z.array(z.string().min(1)),
+});
+
+export const UpdateRolePermissionsRequestSchema = z.object({
+  actorId: z.string().min(1),
+  roleId: z.string().min(1),
+  permissions: z.array(z.string().min(1)),
+});
+
+export const CreateUserRequestSchema = z.object({
+  actorId: z.string().min(1),
+  name: z.string().trim().min(1).max(80),
+  login: z.string().trim().min(1).max(64),
+  pin: z.string().regex(/^\d{4,8}$/),
+  password: z.string().min(6).max(128).optional(),
+  roleId: z.string().min(1),
+});
+
+export const UpdateUserRequestSchema = z.object({
+  actorId: z.string().min(1),
+  userId: z.string().min(1),
+  name: z.string().trim().min(1).max(80).optional(),
+  roleId: z.string().min(1).optional(),
+  active: z.boolean().optional(),
+  pin: z
+    .string()
+    .regex(/^\d{4,8}$/)
+    .optional(),
+  password: z.string().min(6).max(128).optional(),
+});
+
+export const ActorOnlyRequestSchema = z.object({
+  actorId: z.string().min(1),
+});
+
+export const OpenShiftRequestSchema = z.object({
+  actorId: z.string().min(1),
+  openingFloatPaisa: NonNegativeIntegerStringSchema,
+});
+
+export const RecordCashMovementRequestSchema = z.object({
+  actorId: z.string().min(1),
+  shiftId: z.string().min(1),
+  kind: z.enum(["in", "out", "drop", "payout"]),
+  amountPaisa: PositiveIntegerStringSchema,
+  reason: z.string().trim().min(1).max(200),
+});
+
+export const BlindCloseShiftRequestSchema = z.object({
+  actorId: z.string().min(1),
+  shiftId: z.string().min(1),
+  denominations: z.record(z.string(), z.number().int().min(0)).optional(),
+  countedCashPaisa: NonNegativeIntegerStringSchema.optional(),
+  note: z.string().max(240).optional(),
+  managerApproval: ManagerApprovalWireSchema.optional(),
+  printZReport: z.boolean().default(true),
+  createBackup: z.boolean().default(true),
+});
+
+export const PrintShiftReportRequestSchema = z.object({
+  actorId: z.string().min(1),
+  shiftId: z.string().min(1),
+  kind: z.enum(["X", "Z"]),
+});
+
+export const CloseBusinessDayRequestSchema = z.object({
+  actorId: z.string().min(1),
+  businessDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().max(240).optional(),
+});
+
+export const ReportIdSchema = z.enum([
+  "sales_daily",
+  "sales_by_item",
+  "sales_by_category",
+  "sales_by_cashier",
+  "sales_by_payment_method",
+  "sales_tax_summary",
+  "inventory_valuation",
+  "inventory_low_stock",
+  "inventory_expiry",
+  "inventory_movements",
+  "finance_day_book",
+  "finance_simple_pnl",
+  "finance_receivables_aging",
+  "finance_payables_aging",
+  "compliance_gaps_and_hash",
+  "control_overrides_and_audit",
+  "control_backup_status",
+]);
+
+export const RunReportRequestSchema = z.object({
+  actorId: z.string().min(1),
+  reportId: ReportIdSchema,
+  fromDate: z.string().optional(),
+  toDate: z.string().optional(),
+  cashierId: z.string().nullable().optional(),
+});
+
+export const ExportReportRequestSchema = RunReportRequestSchema.extend({
+  format: z.enum(["csv", "xlsx", "pdf"]),
+});
+
+export const CreateBackupRequestSchema = z.object({
+  actorId: z.string().min(1),
+  retentionTier: z.enum(["daily", "weekly"]).default("daily"),
+});
+
+export const VerifyBackupDrillRequestSchema = z.object({
+  actorId: z.string().min(1),
+  backupId: z.string().min(1),
+});
+
+export const ExportFullDataRequestSchema = z.object({
+  actorId: z.string().min(1),
+  licenseState: z.enum(["ACTIVE", "GRACE", "RESTRICTED", "LOCKED"]).default("ACTIVE"),
+});
+
 export interface CatalogItemWire {
   readonly item: {
     readonly id: string;
@@ -425,6 +557,130 @@ export interface HardwareDiagnosticsStateWire {
   readonly fakeFaultMode: "ok" | "unplugged" | "paper_out" | "offline" | "timeout";
 }
 
+export interface ShiftReportWire {
+  readonly reportId: string | null;
+  readonly reportKind: "X" | "Z";
+  readonly zNumber: string | null;
+  readonly shiftId: string;
+  readonly terminalCode: string;
+  readonly businessDate: string;
+  readonly cashierId: string;
+  readonly cashierName: string;
+  readonly approvedBy: string | null;
+  readonly openedAt: string;
+  readonly closedAt: string | null;
+  readonly openingFloatPaisa: string;
+  readonly cashSalesPaisa: string;
+  readonly cardSalesPaisa: string;
+  readonly walletSalesPaisa: string;
+  readonly creditSalesPaisa: string;
+  readonly otherSalesPaisa: string;
+  readonly grossSalesPaisa: string;
+  readonly discountTotalPaisa: string;
+  readonly taxTotalPaisa: string;
+  readonly returnsTotalPaisa: string;
+  readonly netSalesPaisa: string;
+  readonly cashInPaisa: string;
+  readonly cashOutPaisa: string;
+  readonly expectedCashPaisa: string;
+  readonly countedCashPaisa: string | null;
+  readonly variancePaisa: string | null;
+  readonly denominations: Readonly<Record<string, number>>;
+  readonly saleCount: number;
+  readonly note: string | null;
+  readonly reportHash: string | null;
+}
+
+export interface ShiftsDashboardWire {
+  readonly activeShift: {
+    readonly id: string;
+    readonly cashierId: string;
+    readonly cashierName: string;
+    readonly businessDate: string;
+    readonly openedAt: string;
+    readonly openingFloatPaisa: string;
+  } | null;
+  readonly cashMovements: readonly {
+    readonly id: string;
+    readonly kind: "in" | "out" | "drop" | "payout";
+    readonly amountPaisa: string;
+    readonly reason: string;
+    readonly approvedBy: string;
+    readonly createdAt: string;
+  }[];
+  readonly zReports: readonly ShiftReportWire[];
+  readonly closedDays: readonly {
+    readonly id: string;
+    readonly businessDate: string;
+    readonly closedBy: string;
+    readonly zReportCount: number;
+    readonly totalSalesPaisa: string;
+    readonly note: string | null;
+    readonly createdAt: string;
+  }[];
+  readonly varianceThresholdPaisa: string;
+}
+
+export interface ReportResultWire {
+  readonly reportId: z.infer<typeof ReportIdSchema>;
+  readonly title: string;
+  readonly fromDate: string;
+  readonly toDate: string;
+  readonly columns: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly numeric?: boolean;
+  }[];
+  readonly rows: readonly Readonly<Record<string, string>>[];
+  readonly totalsRow: Readonly<Record<string, string>> | null;
+  readonly primaryTotalPaisa: string;
+  readonly secondaryTotalPaisa: string;
+}
+
+export interface UsersAndRolesStateWire {
+  readonly permissionsCatalog: readonly {
+    readonly key: string;
+    readonly group: string;
+    readonly label: string;
+  }[];
+  readonly roles: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly permissions: readonly string[];
+  }[];
+  readonly users: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly login: string;
+    readonly roleId: string;
+    readonly roleName: string;
+    readonly active: boolean;
+    readonly hasPassword: boolean;
+  }[];
+  readonly recentAudit: readonly {
+    readonly id: string;
+    readonly action: string;
+    readonly entity: string;
+    readonly actorId: string;
+    readonly approverId: string | null;
+    readonly reason: string | null;
+    readonly createdAt: string;
+  }[];
+}
+
+export interface BackupRunWire {
+  readonly id: string;
+  readonly triggerKind: "manual" | "shift_close" | "scheduled";
+  readonly filePath: string;
+  readonly sizeBytes: number;
+  readonly sha256: string;
+  readonly encrypted: boolean;
+  readonly integrityStatus: string;
+  readonly restoreDrillOk: boolean;
+  readonly retentionTier: "daily" | "weekly";
+  readonly createdAt: string;
+}
+
 export interface TerminalBootstrapWire {
   readonly tenantId: string;
   readonly branchId: string;
@@ -518,6 +774,85 @@ export interface TerminalApi {
     readonly itemCode?: string;
     readonly valueString?: string;
   }>;
+  // Phase 1D RBAC, Shifts, Reports & Backup channels
+  switchUserPin(input: z.infer<typeof SwitchUserPinRequestSchema>): Promise<{
+    readonly userId: string;
+    readonly name: string;
+    readonly login: string;
+    readonly roleId: string;
+    readonly permissions: readonly string[];
+  }>;
+  loginPassword(input: z.infer<typeof LoginPasswordRequestSchema>): Promise<{
+    readonly userId: string;
+    readonly name: string;
+    readonly login: string;
+    readonly roleId: string;
+    readonly permissions: readonly string[];
+  }>;
+  getUsersAndRoles(actorId: string): Promise<UsersAndRolesStateWire>;
+  createRole(input: z.infer<typeof CreateRoleRequestSchema>): Promise<{
+    readonly id: string;
+    readonly name: string;
+    readonly permissions: readonly string[];
+  }>;
+  updateRolePermissions(input: z.infer<typeof UpdateRolePermissionsRequestSchema>): Promise<{
+    readonly id: string;
+    readonly name: string;
+    readonly permissions: readonly string[];
+  }>;
+  createUser(input: z.infer<typeof CreateUserRequestSchema>): Promise<{
+    readonly id: string;
+    readonly name: string;
+    readonly login: string;
+    readonly roleId: string;
+  }>;
+  updateUser(input: z.infer<typeof UpdateUserRequestSchema>): Promise<{ readonly ok: true }>;
+  getShiftsDashboard(actorId: string): Promise<ShiftsDashboardWire>;
+  openShift(input: z.infer<typeof OpenShiftRequestSchema>): Promise<{ readonly shiftId: string }>;
+  recordCashMovement(
+    input: z.infer<typeof RecordCashMovementRequestSchema>,
+  ): Promise<{ readonly id: string }>;
+  generateXReport(input: {
+    readonly actorId: string;
+    readonly shiftId: string;
+  }): Promise<ShiftReportWire>;
+  blindCloseShift(input: z.infer<typeof BlindCloseShiftRequestSchema>): Promise<{
+    readonly zReport: ShiftReportWire;
+    readonly backupCreated: boolean;
+  }>;
+  printShiftReport(input: z.infer<typeof PrintShiftReportRequestSchema>): Promise<PrintOutcomeWire>;
+  closeBusinessDay(input: z.infer<typeof CloseBusinessDayRequestSchema>): Promise<{
+    readonly id: string;
+    readonly businessDate: string;
+    readonly zReportCount: number;
+    readonly totalSalesPaisa: string;
+  }>;
+  runReport(input: z.infer<typeof RunReportRequestSchema>): Promise<ReportResultWire>;
+  exportReport(input: z.infer<typeof ExportReportRequestSchema>): Promise<{
+    readonly filename: string;
+    readonly mimeType: string;
+    readonly contentBase64: string;
+  }>;
+  listBackups(actorId: string): Promise<{
+    readonly backupDir: string;
+    readonly backups: readonly BackupRunWire[];
+  }>;
+  createBackup(input: z.infer<typeof CreateBackupRequestSchema>): Promise<BackupRunWire>;
+  verifyBackupDrill(input: z.infer<typeof VerifyBackupDrillRequestSchema>): Promise<{
+    readonly backupId: string;
+    readonly integrityStatus: string;
+    readonly salesCount: number;
+    readonly itemsCount: number;
+    readonly usersCount: number;
+    readonly ok: boolean;
+  }>;
+  exportFullShopData(input: z.infer<typeof ExportFullDataRequestSchema>): Promise<{
+    readonly filename: string;
+    readonly fileCount: number;
+    readonly sizeBytes: number;
+    readonly zipBase64: string;
+    readonly licenseState: string;
+  }>;
 }
 
 export const IPC_CHANNELS = {
@@ -548,6 +883,27 @@ export const IPC_CHANNELS = {
   generateSupportBundle: "hardware:supportBundle",
   setSimulatedPrinterFault: "hardware:setSimulatedFault",
   testScaleBarcode: "hardware:testScaleBarcode",
+  // Phase 1D RBAC, Shifts, Reports & Backup
+  switchUserPin: "auth:switchUserPin",
+  loginPassword: "auth:loginPassword",
+  getUsersAndRoles: "admin:getUsersAndRoles",
+  createRole: "admin:createRole",
+  updateRolePermissions: "admin:updateRolePermissions",
+  createUser: "admin:createUser",
+  updateUser: "admin:updateUser",
+  getShiftsDashboard: "shifts:getDashboard",
+  openShift: "shifts:openShift",
+  recordCashMovement: "shifts:recordCashMovement",
+  generateXReport: "shifts:generateXReport",
+  blindCloseShift: "shifts:blindCloseShift",
+  printShiftReport: "shifts:printReport",
+  closeBusinessDay: "shifts:closeBusinessDay",
+  runReport: "reports:run",
+  exportReport: "reports:export",
+  listBackups: "backup:list",
+  createBackup: "backup:create",
+  verifyBackupDrill: "backup:verifyDrill",
+  exportFullShopData: "backup:exportFullData",
 } as const;
 
 export { IntegerStringSchema };
