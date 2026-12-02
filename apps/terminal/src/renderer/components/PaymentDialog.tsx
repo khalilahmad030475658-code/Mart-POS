@@ -86,6 +86,7 @@ export function PaymentDialog({
   onClose,
   onCompleted,
 }: PaymentDialogProps): JSX.Element {
+  const [wasOpen, setWasOpen] = useState(false);
   const [method, setMethod] = useState<TenderMethod>("cash");
   const [amountInput, setAmountInput] = useState("");
   const [reference, setReference] = useState("");
@@ -97,6 +98,23 @@ export function PaymentDialog({
   const [mgrLogin, setMgrLogin] = useState("");
   const [mgrPin, setMgrPin] = useState("");
   const [mgrReason, setMgrReason] = useState("");
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setMethod("cash");
+      setSplits([]);
+      setReference("");
+      setApplyCashRounding(false);
+      setErrorText(null);
+      setSubmitting(false);
+      setNeedsCreditOverride(false);
+      setMgrLogin("");
+      setMgrPin("");
+      setMgrReason("");
+      setAmountInput(paisaToRupeesInput(totalDuePaisa));
+    }
+  }
 
   const inFlightRef = useRef(false);
   const amountRef = useRef<HTMLInputElement | null>(null);
@@ -127,22 +145,9 @@ export function PaymentDialog({
   useEffect(() => {
     if (!open) return;
     inFlightRef.current = false;
-    setMethod("cash");
-    setSplits([]);
-    setReference("");
-    setApplyCashRounding(false);
-    setErrorText(null);
-    setSubmitting(false);
-    setNeedsCreditOverride(false);
-    setMgrLogin("");
-    setMgrPin("");
-    setMgrReason("");
-    setAmountInput(paisaToRupeesInput(totalDuePaisa));
-    setTimeout(() => {
-      amountRef.current?.focus();
-      amountRef.current?.select();
-    }, 0);
-  }, [open, totalDuePaisa]);
+    amountRef.current?.focus();
+    amountRef.current?.select();
+  }, [open]);
 
   const parsedCurrentPaisa = parseRupeesSafe(amountInput);
   const liveChangePaisa =
