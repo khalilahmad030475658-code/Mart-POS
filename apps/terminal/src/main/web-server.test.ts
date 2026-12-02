@@ -62,6 +62,7 @@ describe("Terminal standalone web server (cloud & offline browser runtime)", () 
     expect(htmlRes.status).toBe(200);
     expect(await htmlRes.text()).toContain("Mart POS");
     expect(htmlRes.headers.get("content-security-policy")).toContain("default-src 'self'");
+    expect(htmlRes.headers.get("content-security-policy")).not.toContain("frame-ancestors 'none'");
     expect(htmlRes.headers.get("x-content-type-options")).toBe("nosniff");
 
     const faviconRes = await fetch(`${server.url}/favicon.ico`);

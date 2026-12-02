@@ -16,7 +16,7 @@ import { DomainError, SystemClock, type Clock } from "@mart-pos/domain";
 import { CheckoutController } from "./services/checkout-controller.js";
 
 const WEB_STRICT_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'";
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -280,7 +280,7 @@ export async function startTerminalWebServer(
     }
   });
 
-  const host = options.host ?? process.env["POS_WEB_HOST"] ?? "127.0.0.1";
+  const configuredHost = options.host ?? process.env["POS_WEB_HOST"]?.trim();
   const parsedPort = Number.parseInt(
     process.env["POS_WEB_PORT"] ?? process.env["PORT"] ?? "4173",
     10,
@@ -290,15 +290,23 @@ export async function startTerminalWebServer(
 
   await new Promise<void>((resolveReady, rejectReady) => {
     server.once("error", rejectReady);
-    server.listen(requestedPort, host, () => resolveReady());
+    if (configuredHost) {
+      server.listen(requestedPort, configuredHost, () => resolveReady());
+    } else {
+      server.listen(requestedPort, () => resolveReady());
+    }
   });
 
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : requestedPort;
+  const displayHost =
+    !configuredHost || configuredHost === "0.0.0.0" || configuredHost === "::"
+      ? "127.0.0.1"
+      : configuredHost;
 
   return {
-    url: `http://${host}:${actualPort}`,
-    host,
+    url: `http://${displayHost}:${actualPort}`,
+    host: configuredHost ?? "::",
     port: actualPort,
     dbPath,
     backupDir,
