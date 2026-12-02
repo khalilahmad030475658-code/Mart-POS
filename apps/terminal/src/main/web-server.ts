@@ -183,6 +183,16 @@ export async function startTerminalWebServer(
         return;
       }
 
+      if (
+        (req.method === "GET" || req.method === "HEAD") &&
+        rawUrl === "/favicon.ico" &&
+        !existsSync(join(resolvedDistRoot, "favicon.ico"))
+      ) {
+        res.writeHead(204, { "Cache-Control": "public, max-age=86400" });
+        res.end();
+        return;
+      }
+
       if (req.method === "POST" && rawUrl === "/api/rpc") {
         try {
           const body = (await readJsonBody(req)) as { channel?: string; payload?: unknown };

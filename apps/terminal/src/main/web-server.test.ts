@@ -64,6 +64,9 @@ describe("Terminal standalone web server (cloud & offline browser runtime)", () 
     expect(htmlRes.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(htmlRes.headers.get("x-content-type-options")).toBe("nosniff");
 
+    const faviconRes = await fetch(`${server.url}/favicon.ico`);
+    expect(faviconRes.status).toBe(204);
+
     const traversalRes = await fetch(`${server.url}/..%2Fshop.sqlite`);
     expect(traversalRes.status).toBe(404);
 
