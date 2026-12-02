@@ -13,6 +13,7 @@
     "src/**/*.tsx",
     "e2e/**/*.ts",
     "vite.config.ts",
+    "vite.server.config.ts",
     "playwright.config.ts"
   ]
 }

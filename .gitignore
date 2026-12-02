@@ -20,6 +20,8 @@ secrets/
 credentials/
 !docs/**
 !.agents/**
+!tools/check-staged-secrets.mjs
+!tools/check-staged-secrets.d.mts
 fbr-credentials*
 service-account*.json
 sentry.properties

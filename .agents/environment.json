@@ -1,0 +1,9 @@
+{
+  "install": "export NVM_DIR=\"${NVM_DIR:-/opt/nvm}\" && if [ -s \"$NVM_DIR/nvm.sh\" ]; then . \"$NVM_DIR/nvm.sh\" && nvm install 24 --no-progress >/dev/null && nvm alias default 24 >/dev/null && nvm use 24 >/dev/null; fi && (corepack enable >/dev/null 2>&1 || true) && (corepack prepare pnpm@10.24.0 --activate >/dev/null 2>&1 || npm install -g pnpm@10.24.0) && sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true && NODE_BIN=\"$(dirname \"$(command -v node)\")\" && (grep -qxF \"export PATH=\\\"$NODE_BIN:\\$PATH\\\"\" ~/.bashrc || echo \"export PATH=\\\"$NODE_BIN:\\$PATH\\\"\" >> ~/.bashrc) && (grep -qxF 'export TZ=\"Asia/Karachi\"' ~/.bashrc || echo 'export TZ=\"Asia/Karachi\"' >> ~/.bashrc) && export TZ=\"Asia/Karachi\" && pnpm install --frozen-lockfile && pnpm build:terminal",
+  "terminals": [
+    {
+      "name": "Mart POS Terminal",
+      "command": "pnpm start:terminal"
+    }
+  ]
+}

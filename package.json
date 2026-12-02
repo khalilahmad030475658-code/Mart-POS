@@ -19,6 +19,7 @@
     "check:contrast": "vitest run packages/ui/src/contrast.test.ts",
     "build:ui": "pnpm --filter @mart-pos/ui build",
     "build:terminal": "pnpm --filter @mart-pos/terminal build",
+    "start:terminal": "pnpm --filter @mart-pos/terminal start:web",
     "test:e2e": "pnpm --filter @mart-pos/terminal test:e2e"
   },
   "lint-staged": {
